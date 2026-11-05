@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import '../../data/laporan_dummy.dart';
+import '../../data/notifikasi_dummy.dart';
 import '../../utils/app_colors.dart';
 
 class AdminLaporanScreen extends StatelessWidget {
@@ -183,6 +184,28 @@ class AdminLaporanScreen extends StatelessWidget {
                           final laporanLama =
                               daftarBaru[indexLaporan];
 
+                          // Tidak melakukan apa-apa jika status sama.
+                          if (laporanLama.status == statusBaru) {
+                            return;
+                          }
+
+                          // Membuat notifikasi untuk pemilik laporan.
+                          if (laporanLama.pemilikEmail != null &&
+                              laporanLama.pemilikEmail!
+                                  .trim()
+                                  .isNotEmpty) {
+                            NotifikasiDummy.tambah(
+                              pemilikEmail:
+                                  laporanLama.pemilikEmail!,
+                              laporanId: laporanLama.id,
+                              kategori: laporanLama.kategori,
+                              lokasi: laporanLama.lokasi,
+                              statusLama: laporanLama.status,
+                              statusBaru: statusBaru,
+                            );
+                          }
+
+                          // Memperbarui status laporan.
                           daftarBaru[indexLaporan] = Laporan(
                             id: laporanLama.id,
                             kategori: laporanLama.kategori,
@@ -191,6 +214,8 @@ class AdminLaporanScreen extends StatelessWidget {
                             tanggal: laporanLama.tanggal,
                             status: statusBaru,
                             foto: laporanLama.foto,
+                            pemilikEmail:
+                                laporanLama.pemilikEmail,
                           );
 
                           LaporanDummy.laporan.value = daftarBaru;
