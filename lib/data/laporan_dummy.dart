@@ -1,6 +1,5 @@
 
 import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 class Laporan {
@@ -11,6 +10,7 @@ class Laporan {
   final DateTime tanggal;
   final String status;
   final Uint8List? foto;
+  final String? pemilikEmail;
 
   Laporan({
     required this.id,
@@ -20,6 +20,7 @@ class Laporan {
     required this.tanggal,
     required this.status,
     this.foto,
+    this.pemilikEmail,
   });
 
   String get judul {
@@ -95,9 +96,6 @@ class LaporanDummy {
   ]);
 
   static void tambah(Laporan laporanBaru) {
-    laporan.value = [
-      laporanBaru,
-      ...laporan.value,
-    ];
+    laporan.value = [laporanBaru, ...laporan.value];
   }
 }

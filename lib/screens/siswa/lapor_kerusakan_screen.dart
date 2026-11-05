@@ -4,11 +4,17 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../data/akun_dummy.dart';
 import '../../data/laporan_dummy.dart';
 import '../../utils/app_colors.dart';
 
 class LaporKerusakanScreen extends StatefulWidget {
-  const LaporKerusakanScreen({super.key});
+  final AkunDummy akun;
+
+  const LaporKerusakanScreen({
+    super.key,
+    required this.akun,
+  });
 
   @override
   State<LaporKerusakanScreen> createState() =>
@@ -25,8 +31,6 @@ class _LaporKerusakanScreenState
 
   String? _kategori;
   String? _lokasi;
-
-
   Uint8List? _fotoBytes;
 
   bool _sedangMengirim = false;
@@ -193,7 +197,6 @@ class _LaporKerusakanScreenState
     });
 
     try {
-      // Simulasi proses pengiriman laporan.
       await Future.delayed(const Duration(seconds: 1));
 
       if (!mounted) return;
@@ -203,7 +206,7 @@ class _LaporKerusakanScreenState
               ? _lokasiLainnyaController.text.trim()
               : _lokasi!;
 
-      // Simpan laporan ke sumber data bersama.
+      // Membuat laporan sekaligus menyimpan email pemiliknya.
       final laporanBaru = Laporan(
         id: 'L${DateTime.now().microsecondsSinceEpoch}',
         kategori: _kategori!,
@@ -212,6 +215,7 @@ class _LaporKerusakanScreenState
         tanggal: DateTime.now(),
         status: 'Menunggu',
         foto: _fotoBytes,
+        pemilikEmail: widget.akun.email,
       );
 
       LaporanDummy.tambah(laporanBaru);
