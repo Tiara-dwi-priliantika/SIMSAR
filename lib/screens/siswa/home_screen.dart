@@ -2,10 +2,12 @@
 import 'package:flutter/material.dart';
 import '../../data/akun_dummy.dart';
 import '../../data/laporan_dummy.dart';
+import '../../data/notifikasi_dummy.dart';
 import '../../utils/app_colors.dart';
 import 'lapor_kerusakan_screen.dart';
 import 'riwayat_laporan_screen.dart';
 import 'profile_screen.dart';
+import 'notifikasi_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final AkunDummy akun;
@@ -111,23 +113,60 @@ class HomeScreen extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            IconButton(
-                              tooltip: 'Notifikasi',
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Fitur notifikasi belum tersedia.',
+                            // IKON NOTIFIKASI
+                            ValueListenableBuilder<List<Notifikasi>>(
+                              valueListenable: NotifikasiDummy.notifikasi,
+                              builder: (context, daftarNotifikasi, child) {
+                                final jumlahBelumDibaca =
+                                    NotifikasiDummy.jumlahBelumDibaca(
+                                  akun.email,
+                                );
+
+                                return Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Notifikasi',
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                NotifikasiScreen(
+                                              akun: akun,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(
+                                        Icons.notifications_none_rounded,
+                                        color: AppColors.navy,
+                                        size: 27,
+                                      ),
                                     ),
-                                  ),
+                                    if (jumlahBelumDibaca > 0)
+                                      Positioned(
+                                        right: 10,
+                                        top: 9,
+                                        child: Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: BoxDecoration(
+                                            color: Colors.red,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 );
                               },
-                              icon: const Icon(
-                                Icons.notifications_none_rounded,
-                                color: AppColors.navy,
-                                size: 27,
-                              ),
                             ),
+
+                            // IKON PROFIL
                             IconButton(
                               tooltip: 'Profil Saya',
                               onPressed: () {
@@ -193,7 +232,8 @@ class HomeScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.navy.withValues(alpha: 0.15),
+                                color:
+                                    AppColors.navy.withValues(alpha: 0.15),
                                 blurRadius: 14,
                                 offset: const Offset(0, 6),
                               ),
@@ -246,7 +286,9 @@ class HomeScreen extends StatelessWidget {
                                       context,
                                       MaterialPageRoute(
                                         builder: (context) =>
-                                            LaporKerusakanScreen(akun: akun),
+                                            LaporKerusakanScreen(
+                                          akun: akun,
+                                        ),
                                       ),
                                     );
                                   },
