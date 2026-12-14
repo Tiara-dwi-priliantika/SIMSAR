@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    private const DETAIL = ['pelapor', 'logs', 'tanggapan.pengirim'];
+
     public function index(Request $request): JsonResponse
     {
         $request->validate([
@@ -63,14 +65,14 @@ class ReportController extends Controller
             ]));
         });
 
-        return response()->json(['data' => $report->load('pelapor', 'logs')->toApi(true)], 201);
+        return response()->json(['data' => $report->load(self::DETAIL)->toApi(true)], 201);
     }
 
     public function show(Request $request, DamageReport $report): JsonResponse
     {
         $this->authorizeView($request, $report);
 
-        return response()->json(['data' => $report->load('pelapor', 'logs')->toApi(true)]);
+        return response()->json(['data' => $report->load(self::DETAIL)->toApi(true)]);
     }
 
     public function foto(Request $request, DamageReport $report): Response
@@ -78,6 +80,70 @@ class ReportController extends Controller
         $this->authorizeView($request, $report);
 
         return Berkas::respon($report->foto_path);
+    }
+
+    /** Pelapor boleh mengubah laporannya selama masih Menunggu (belum ditangani admin). */
+    public function update(Request $request, DamageReport $report): JsonResponse
+    {
+        $this->authorizeMilikMenunggu($request, $report);
+        $data = $request->validate([
+            'kategori' => ['required', Rule::in(DamageReport::KATEGORI)],
+            'lokasi' => ['required', 'string', 'max:100'],
+            'deskripsi' => ['required', 'string', 'max:500'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        DB::transaction(function () use ($report, $request, $data) {
+            $lama = $report->foto_path;
+            $report->fill(collect($data)->except('foto')->all());
+            if ($request->hasFile('foto')) {
+                $report->foto_path = Berkas::simpan($request->file('foto'), 'laporan/'.date('Y'));
+                Berkas::hapus($lama);
+            }
+            $report->save();
+        });
+
+        return response()->json(['data' => $report->load(self::DETAIL)->toApi(true)]);
+    }
+
+    /** Pelapor membatalkan laporan yang belum ditangani: laporan dan fotonya dihapus. */
+    public function destroy(Request $request, DamageReport $report): JsonResponse
+    {
+        $this->authorizeMilikMenunggu($request, $report);
+
+        DB::transaction(function () use ($report) {
+            // Dihapus eksplisit, tidak bergantung pada ON DELETE CASCADE di database
+            $report->logs()->delete();
+            $report->tanggapan()->delete();
+            Notification::where('damage_report_id', $report->id)->delete();
+            Berkas::hapus($report->foto_path);
+            $report->delete();
+        });
+
+        return response()->json(['message' => 'Laporan dibatalkan.']);
+    }
+
+    /** Tanggapan dua arah: admin ke pelapor, atau pelapor ke admin. */
+    public function tanggapi(Request $request, DamageReport $report): JsonResponse
+    {
+        $this->authorizeView($request, $report);
+        $data = $request->validate(['isi' => ['required', 'string', 'max:1000']]);
+        $user = $request->user();
+
+        DB::transaction(function () use ($report, $data, $user) {
+            $report->tanggapan()->create(['user_id' => $user->id, 'isi' => $data['isi']]);
+            $penerima = $user->isAdmin()
+                ? collect([$report->user_id])
+                : User::where('role', 'admin')->where('is_active', true)->pluck('id');
+            $penerima->reject(fn ($id) => $id === $user->id)->each(fn ($id) => Notification::create([
+                'user_id' => $id,
+                'damage_report_id' => $report->id,
+                'judul' => $user->isAdmin() ? 'Tanggapan dari admin' : 'Tanggapan dari pelapor',
+                'pesan' => mb_strimwidth("{$report->kode()}: {$data['isi']}", 0, 500, '...'),
+            ]));
+        });
+
+        return response()->json(['data' => $report->load(self::DETAIL)->toApi(true)], 201);
     }
 
     public function updateStatus(Request $request, DamageReport $report): JsonResponse
@@ -113,7 +179,7 @@ class ReportController extends Controller
             }
         });
 
-        return response()->json(['data' => $report->load('pelapor', 'logs')->toApi(true)]);
+        return response()->json(['data' => $report->load(self::DETAIL)->toApi(true)]);
     }
 
     public function stats(): JsonResponse
@@ -183,6 +249,12 @@ class ReportController extends Controller
                     ->orWhere('deskripsi', 'like', $kata));
             })
             ->latest('id');
+    }
+
+    private function authorizeMilikMenunggu(Request $request, DamageReport $report): void
+    {
+        abort_unless($report->user_id === $request->user()->id, 404);
+        abort_unless($report->status === 'Menunggu', 422, 'Laporan sudah ditangani admin sehingga tidak bisa diubah atau dibatalkan.');
     }
 
     private function authorizeView(Request $request, DamageReport $report): void

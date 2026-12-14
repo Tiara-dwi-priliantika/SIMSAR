@@ -6,7 +6,12 @@ tampilkanFlash();
 
 // Sudah login: langsung ke dashboard
 if (sesi.token()) location.replace('app.html');
-if (new URLSearchParams(location.search).get('sesi') === 'habis') document.getElementById('pesan-sesi').hidden = false;
+const alasan = new URLSearchParams(location.search).get('sesi');
+if (alasan) {
+  const p = document.getElementById('pesan-sesi');
+  p.hidden = false;
+  if (alasan === 'nonaktif') p.lastChild.textContent = 'Akun kamu dinonaktifkan oleh admin sekolah. Hubungi admin untuk mengaktifkannya kembali.';
+}
 
 const forms = { masuk: document.getElementById('form-masuk'), daftar: document.getElementById('form-daftar') };
 

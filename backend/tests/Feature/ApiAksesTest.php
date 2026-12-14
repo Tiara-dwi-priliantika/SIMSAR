@@ -207,4 +207,72 @@ class ApiAksesTest extends TestCase
         $this->assertSame(1, \DB::table('berkas')->count());
         $this->get('/api/me/foto', $h)->assertOk()->assertHeader('Content-Type', 'image/png');
     }
+
+    public function test_pelapor_ubah_dan_batalkan_hanya_saat_menunggu(): void
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $r = $this->laporan($a);
+        $baru = ['kategori' => 'Lainnya', 'lokasi' => 'Kantin', 'deskripsi' => 'Kran bocor'];
+
+        $this->postJson("/api/reports/{$r->id}", $baru, $this->token($b))->assertNotFound();
+        $this->postJson("/api/reports/{$r->id}", $baru, $this->token($a))->assertOk()->assertJsonPath('data.lokasi', 'Kantin');
+
+        $r->forceFill(['status' => 'Diproses'])->save();
+        $this->postJson("/api/reports/{$r->id}", $baru, $this->token($a))->assertStatus(422);
+        $this->deleteJson("/api/reports/{$r->id}", [], $this->token($a))->assertStatus(422);
+
+        $m = $this->laporan($a);
+        $m->tanggapan()->create(['user_id' => $a->id, 'isi' => 'tes']);
+        $this->deleteJson("/api/reports/{$m->id}", [], $this->token($b))->assertNotFound();
+        $this->deleteJson("/api/reports/{$m->id}", [], $this->token($a))->assertOk();
+        $this->assertDatabaseMissing('damage_reports', ['id' => $m->id]);
+        $this->assertDatabaseMissing('tanggapan', ['damage_report_id' => $m->id]);
+    }
+
+    public function test_tanggapan_dua_arah_memberi_notifikasi(): void
+    {
+        $u = User::factory()->create();
+        $lain = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $r = $this->laporan($u);
+
+        $this->postJson("/api/reports/{$r->id}/tanggapan", ['isi' => 'Meja nomor berapa?'], $this->token($admin))
+            ->assertCreated()->assertJsonPath('data.tanggapan.0.pengirim.role', 'admin');
+        $this->getJson('/api/notifications', $this->token($u))->assertJsonPath('belum_dibaca', 1)
+            ->assertJsonPath('data.0.judul', 'Tanggapan dari admin');
+
+        $this->postJson("/api/reports/{$r->id}/tanggapan", ['isi' => 'Nomor 12'], $this->token($u))->assertCreated();
+        $this->getJson('/api/notifications', $this->token($admin))->assertJsonPath('belum_dibaca', 1);
+
+        $this->postJson("/api/reports/{$r->id}/tanggapan", ['isi' => 'ikut'], $this->token($lain))->assertNotFound();
+        $this->postJson("/api/reports/{$r->id}/tanggapan", ['isi' => ''], $this->token($u))->assertStatus(422);
+        $this->getJson("/api/reports/{$r->id}", $this->token($u))->assertJsonCount(2, 'data.tanggapan');
+    }
+
+    public function test_admin_kelola_akun(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $u = User::factory()->create(['nama' => 'Budi Santoso']);
+        $this->laporan($u);
+
+        $this->getJson('/api/users', $this->token($u))->assertForbidden();
+        $this->getJson('/api/users?q=Budi', $this->token($admin))->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.jumlah_laporan', 1);
+
+        // Nonaktifkan: token pengguna langsung ditolak
+        $this->patchJson("/api/users/{$u->id}", ['is_active' => false], $this->token($admin))->assertOk()->assertJsonPath('data.is_active', false);
+        $this->getJson('/api/me', $this->token($u->fresh()))->assertForbidden();
+
+        $this->patchJson("/api/users/{$admin->id}", ['is_active' => false], $this->token($admin))->assertStatus(422);
+        $this->patchJson("/api/users/{$u->id}", ['role' => 'superadmin'], $this->token($admin))->assertStatus(422);
+
+        $sandi = $this->postJson("/api/users/{$u->id}/reset-sandi", [], $this->token($admin))->assertOk()->json('sandi_sementara');
+        $this->patchJson("/api/users/{$u->id}", ['is_active' => true], $this->token($admin))->assertOk();
+        $this->postJson('/api/auth/login', ['email' => $u->email, 'password' => $sandi])->assertOk();
+
+        $csv = $this->get('/api/users-export', $this->token($admin))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Budi Santoso', $csv);
+        $this->get('/api/users-export', $this->token($u) + ['Accept' => 'application/json'])->assertForbidden();
+    }
 }

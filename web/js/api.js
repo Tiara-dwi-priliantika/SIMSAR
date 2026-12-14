@@ -76,6 +76,11 @@ async function kirim(metode, path, body) {
 async function olah(res) {
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (res.ok) return data;
+  // Akun dinonaktifkan admin saat sedang dipakai: keluarkan dari aplikasi
+  if (res.status === 403 && sesi.token() && /dinonaktifkan/i.test(data?.message || '')) {
+    sesi.hapus();
+    location.href = 'masuk.html?sesi=nonaktif';
+  }
   let pesan = data?.message || `Terjadi kesalahan (${res.status}).`;
   const errors = data?.errors || null;
   if (errors) pesan = Object.values(errors)[0][0];
@@ -89,6 +94,7 @@ export const api = {
   post: (p, b) => kirim('POST', p, b).then(olah),
   put: (p, b) => kirim('PUT', p, b).then(olah),
   patch: (p, b) => kirim('PATCH', p, b).then(olah),
+  del: (p) => kirim('DELETE', p).then(olah),
   /** Berkas yang dilindungi token (foto laporan, foto profil, CSV). */
   async blob(p) {
     const res = await kirim('GET', p);

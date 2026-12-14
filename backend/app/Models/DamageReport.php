@@ -40,6 +40,11 @@ class DamageReport extends Model
         return $this->hasMany(ReportStatusLog::class)->orderBy('id');
     }
 
+    public function tanggapan(): HasMany
+    {
+        return $this->hasMany(Tanggapan::class)->orderBy('id');
+    }
+
     public function kode(): string
     {
         return sprintf('LP-%s-%04d', $this->created_at?->format('Y') ?? date('Y'), $this->id);
@@ -72,6 +77,12 @@ class DamageReport extends Model
                 'status_baru' => $l->status_baru,
                 'keterangan' => $l->keterangan,
                 'created_at' => $l->created_at?->toIso8601String(),
+            ])->values();
+            $data['tanggapan'] = $this->tanggapan->map(fn ($t) => [
+                'id' => $t->id,
+                'isi' => $t->isi,
+                'pengirim' => $t->pengirim ? ['id' => $t->pengirim->id, 'nama' => $t->pengirim->nama, 'role' => $t->pengirim->role] : null,
+                'created_at' => $t->created_at?->toIso8601String(),
             ])->values();
         }
 

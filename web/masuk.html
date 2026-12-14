@@ -14,15 +14,16 @@
 <body class="min-h-dvh">
   <div class="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
     <!-- Panel identitas: hanya di layar lebar -->
-    <aside class="relative hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
-      <a href="index.html" class="flex items-center gap-2.5 text-lg font-bold">
-        <img src="img/logo.png" alt="" width="40" height="40" class="h-10 w-10 shrink-0">
-        SIMSAR
-      </a>
-      <div class="max-w-md">
-        <h1 class="text-4xl font-bold">Satu tempat untuk semua laporan kerusakan sekolah.</h1>
+    <aside class="panel-masuk relative hidden flex-col items-center justify-between p-12 text-white lg:flex">
+      <span aria-hidden="true"></span>
+      <div class="flex max-w-md flex-col items-center text-center">
+        <a href="index.html" class="logo-masuk" aria-label="SIMSAR, kembali ke beranda">
+          <img src="img/logo.png" alt="Lambang SIMSAR" width="208" height="208" class="h-44 w-44 xl:h-52 xl:w-52">
+        </a>
+        <p class="mt-6 text-sm font-semibold tracking-[0.3em] text-white/70">SIMSAR</p>
+        <h1 class="mt-3 text-3xl font-bold leading-tight xl:text-4xl">Satu tempat untuk semua laporan kerusakan sekolah.</h1>
         <p class="mt-4 text-white/75">Siswa dan guru mengirim laporan dengan foto. Pengelola sarpras memverifikasi, menangani, lalu menandainya selesai.</p>
-        <ol class="mt-10 space-y-4 text-sm">
+        <ol class="mt-9 space-y-4 text-left text-sm">
           <li class="flex items-center gap-3"><span class="grid h-8 w-8 place-items-center rounded-full bg-wait-dot text-navy"><i data-lucide="clock-3" class="icon-sm"></i></span>Laporan masuk dan menunggu verifikasi</li>
           <li class="flex items-center gap-3"><span class="grid h-8 w-8 place-items-center rounded-full bg-proc-dot"><i data-lucide="wrench" class="icon-sm"></i></span>Sarpras menangani dan memberi keterangan</li>
           <li class="flex items-center gap-3"><span class="grid h-8 w-8 place-items-center rounded-full bg-done-dot text-navy"><i data-lucide="circle-check" class="icon-sm"></i></span>Pelapor mendapat notifikasi saat selesai</li>

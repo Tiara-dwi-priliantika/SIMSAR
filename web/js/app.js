@@ -19,6 +19,7 @@ const MENU = {
     ['beranda', 'Beranda', 'layout-dashboard'],
     ['laporan', 'Kelola laporan', 'clipboard-list'],
     ['statistik', 'Statistik', 'chart-pie'],
+    ['pengguna', 'Kelola akun', 'users-round'],
     ['notifikasi', 'Notifikasi', 'bell'],
     ['profil', 'Profil', 'user-round'],
   ],
@@ -378,6 +379,23 @@ function tampilDetail(r) {
                 <p class="text-sm font-semibold">${l.status_lama ? `${l.status_lama} → ${l.status_baru}` : 'Laporan dikirim'}</p>
                 ${l.keterangan ? html`<p class="text-sm text-muted">${l.keterangan}</p>` : ''}
                 <p class="num text-xs text-muted">${tanggalJam(l.waktu || l.created_at)}${l.oleh ? ` · ${l.oleh}` : ''}</p></li>`)}</ol></div>
+          <section aria-labelledby="judul-tanggapan"><h3 id="judul-tanggapan" class="text-sm font-semibold">Tanggapan</h3>
+            ${(r.tanggapan || []).length ? html`<ul class="mt-3 space-y-3">${r.tanggapan.map((t) => {
+              const sendiri = t.pengirim?.id === akun.id;
+              return html`<li class="max-w-[85%] rounded-lg px-4 py-3 text-sm ${sendiri ? 'ml-auto bg-sky' : 'bg-canvas'}">
+                <p class="text-xs font-semibold ${t.pengirim?.role === 'admin' ? 'text-navy' : 'text-muted'}">${sendiri ? 'Kamu' : (t.pengirim?.nama || 'Akun dihapus')}${t.pengirim?.role === 'admin' && !sendiri ? ' · Sarpras' : ''}</p>
+                <p class="mt-1 whitespace-pre-line text-ink/90">${t.isi}</p>
+                <p class="num mt-1 text-xs text-muted">${tanggalJam(t.created_at)}</p></li>`;
+            })}</ul>` : html`<p class="mt-1 text-sm text-muted">${admin() ? 'Belum ada tanggapan. Tanyakan detail ke pelapor bila perlu.' : 'Belum ada tanggapan. Tambahkan informasi untuk sarpras bila perlu.'}</p>`}
+            <form id="form-tanggapan" class="mt-3 grid gap-2" novalidate>
+              <label for="t-isi" class="sr-only">Tulis tanggapan</label>
+              <textarea id="t-isi" name="isi" rows="2" maxlength="1000" class="input" placeholder="${admin() ? 'Contoh: Kursi nomor berapa yang rusak?' : 'Contoh: Kursinya di baris paling belakang.'}"></textarea>
+              <button type="submit" class="btn-ghost btn-sm justify-self-end">${ikon('send', 'icon-sm')}Kirim tanggapan</button>
+            </form></section>
+          ${!admin() && r.status === 'Menunggu' && r.pelapor?.id === akun.id ? html`<div class="flex flex-wrap gap-2 border-t border-line pt-5">
+            <button type="button" class="btn-ghost btn-sm" data-ubah>${ikon('pencil', 'icon-sm')}Ubah laporan</button>
+            <button type="button" class="btn-danger btn-sm" data-batal>${ikon('trash-2', 'icon-sm')}Batalkan laporan</button>
+            <p class="w-full text-xs text-muted">Bisa diubah atau dibatalkan selama sarpras belum memprosesnya.</p></div>` : ''}
         </div>
         ${admin() ? html`<form id="form-status" class="grid gap-4 border-t border-line bg-canvas px-6 py-5" novalidate>
           <h3 class="font-bold">Verifikasi dan perbarui status</h3>
@@ -397,6 +415,38 @@ function tampilDetail(r) {
     muatFoto(dialogDetail);
     const perbesar = $('[data-perbesar]', dialogDetail);
     if (perbesar) perbesar.onclick = () => bukaLightbox($('img', perbesar));
+    const ft = $('#form-tanggapan', dialogDetail);
+    ft.onsubmit = async (e) => {
+      e.preventDefault();
+      const isi = ft.isi.value.trim();
+      if (!isi) return ft.isi.focus();
+      const tombol = $('[type=submit]', ft);
+      tombol.disabled = true;
+      try {
+        const { data } = await api.post(`/reports/${r.id}/tanggapan`, { isi });
+        isiCache(`/reports/${r.id}`, { data });
+        tampilDetail(data);
+        toast(admin() ? 'Tanggapan terkirim ke pelapor.' : 'Tanggapan terkirim ke sarpras.');
+      } catch (err) {
+        toast(err.message, 'error');
+        tombol.disabled = false;
+      }
+    };
+    const tUbah = $('[data-ubah]', dialogDetail);
+    if (tUbah) tUbah.onclick = () => tampilUbah(r);
+    const tBatal = $('[data-batal]', dialogDetail);
+    if (tBatal) tBatal.onclick = async () => {
+      if (!await konfirmasi({ judul: `Batalkan laporan ${r.kode}?`, pesan: 'Laporan beserta fotonya akan dihapus dan tidak bisa dikembalikan.', tombol: 'Ya, batalkan', bahaya: true })) return;
+      try {
+        await api.del(`/reports/${r.id}`);
+        bersihkanCache();
+        dialogDetail.close();
+        toast(`Laporan ${r.kode} dibatalkan.`);
+        rute();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    };
     const form = $('#form-status', dialogDetail);
     if (form) {
       const tgl = () => ($('#wadah-tgl', form).hidden = form.status.value !== 'Selesai');
@@ -425,11 +475,82 @@ function tampilDetail(r) {
     }
 }
 
+/* Ubah laporan oleh pelapor (selama Menunggu); foto tetap kecuali diganti */
+function tampilUbah(r) {
+  const lokasiDaftar = LOKASI.includes(r.lokasi);
+  render(dialogDetail, html`<form id="form-ubah" class="flex h-full flex-col" novalidate>
+    <header class="flex items-start gap-3 border-b border-line px-6 py-4">
+      <div class="min-w-0 flex-1"><p class="num text-sm font-semibold text-muted">${r.kode}</p><h2 id="detail-judul" class="text-xl font-bold">Ubah laporan</h2></div>
+      <button type="button" class="btn-ghost btn-sm" data-kembali aria-label="Batal mengubah">${ikon('x', 'icon-sm')}</button></header>
+    <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div class="field"><label class="label" for="u-kat">Sarana yang rusak</label>
+        <select id="u-kat" name="kategori" class="input">${KATEGORI.map((k) => html`<option ${k === r.kategori ? raw('selected') : ''}>${k}</option>`)}</select></div>
+      <div class="field"><label class="label" for="u-lok">Lokasi</label>
+        <select id="u-lok" name="lokasi_pilih" class="input">${LOKASI.map((k) => html`<option ${k === r.lokasi ? raw('selected') : ''}>${k}</option>`)}<option value="lain" ${lokasiDaftar ? '' : raw('selected')}>Lokasi lainnya</option></select></div>
+      <div class="field" id="u-wadah-lain" ${lokasiDaftar ? raw('hidden') : ''}><label class="label" for="u-lain">Nama lokasi</label>
+        <input id="u-lain" name="lokasi_lain" class="input" maxlength="100" value="${lokasiDaftar ? '' : r.lokasi}"></div>
+      <div class="field"><label class="label" for="u-desk">Deskripsi kerusakan</label>
+        <textarea id="u-desk" name="deskripsi" rows="5" maxlength="500" class="input">${r.deskripsi}</textarea></div>
+      <div class="field"><label class="label" for="u-foto">Ganti foto (opsional)</label>
+        <input id="u-foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" class="input">
+        <span class="hint">Kosongkan bila foto lama tetap dipakai.</span></div>
+      <p class="error-text" data-error role="alert"></p>
+    </div>
+    <footer class="flex gap-2 border-t border-line bg-canvas px-6 py-4">
+      <button type="submit" class="btn-primary">Simpan perubahan</button>
+      <button type="button" class="btn-ghost" data-kembali>Batal</button></footer></form>`);
+  const f = $('#form-ubah', dialogDetail);
+  dialogDetail.querySelectorAll('[data-kembali]').forEach((b) => (b.onclick = () => tampilDetail(r)));
+  f.lokasi_pilih.onchange = () => ($('#u-wadah-lain', f).hidden = f.lokasi_pilih.value !== 'lain');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const lokasi = f.lokasi_pilih.value === 'lain' ? f.lokasi_lain.value.trim() : f.lokasi_pilih.value;
+    const salah = !lokasi ? 'Pilih atau tulis lokasi kerusakan.' : f.deskripsi.value.trim().length < 10 ? 'Deskripsi minimal 10 karakter supaya jelas.'
+      : f.foto.files[0]?.size > 5 * 1024 * 1024 ? 'Ukuran foto lebih dari 5 MB.' : '';
+    $('[data-error]', f).textContent = salah;
+    if (salah) return;
+    const tombol = $('[type=submit]', f);
+    tombol.disabled = true;
+    tombol.textContent = 'Menyimpan...';
+    try {
+      const data = new FormData();
+      data.append('kategori', f.kategori.value);
+      data.append('lokasi', lokasi);
+      data.append('deskripsi', f.deskripsi.value.trim());
+      if (f.foto.files[0]) data.append('foto', await kecilkanFoto(f.foto.files[0]));
+      const { data: baru } = await api.post(`/reports/${r.id}`, data);
+      bersihkanCache();
+      isiCache(`/reports/${r.id}`, { data: baru });
+      tampilDetail(baru);
+      toast(`Laporan ${r.kode} diperbarui.`);
+      rute();
+    } catch (err) {
+      $('[data-error]', f).textContent = err.message;
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan perubahan';
+    }
+  };
+}
+
 const lightbox = $('#lightbox');
 lightbox.addEventListener('click', () => lightbox.close());
 function bukaLightbox(img) {
   lightbox.innerHTML = html`<img src="${img.src}" alt="${img.alt}" class="max-h-[92dvh] max-w-[92vw] rounded-xl object-contain">`.s;
   lightbox.showModal();
+}
+
+/* ---------- Kecilkan foto sebelum diunggah (hemat kuota database & cepat di sinyal lemah) ---------- */
+async function kecilkanFoto(file, sisiMaks = 1600) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const skala = Math.min(1, sisiMaks / Math.max(bmp.width, bmp.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * skala), height: Math.round(bmp.height * skala) });
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+    return blob && blob.size < file.size ? new File([blob], 'foto.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file; // browser lama: kirim apa adanya, server tetap membatasi 5 MB
+  }
 }
 
 /* ---------- Halaman: Buat laporan (pengguna) ---------- */
@@ -509,11 +630,11 @@ function lapor(el) {
     data.append('kategori', form.kategori.value);
     data.append('lokasi', lokasi);
     data.append('deskripsi', form.deskripsi.value.trim());
-    data.append('foto', form.foto.files[0]);
     const tombol = $('[type=submit]', form);
     tombol.disabled = true;
     tombol.textContent = 'Mengirim...';
     try {
+      data.append('foto', await kecilkanFoto(form.foto.files[0]));
       const { data: r } = await api.post('/reports', data);
       bersihkanCache();
       toast(`Laporan ${r.kode} terkirim.`);
@@ -557,10 +678,114 @@ function statistik(el) {
   }, () => statistik(el));
 }
 
+/* ---------- Halaman: Kelola akun (admin) ---------- */
+function pengguna(el, query) {
+  if (!admin()) return (location.hash = '#/beranda');
+  const f = { q: query.get('q') || '', role: query.get('role') || '', aktif: query.get('aktif') || '', page: +query.get('page') || 1 };
+  const FILTER = [['', '', 'Semua'], ['role', 'pengguna', 'Pelapor'], ['role', 'admin', 'Admin'], ['aktif', '0', 'Nonaktif']];
+  const dipilih = ([k, v]) => (k ? f[k] === v : !f.role && !f.aktif);
+  render(el, html`
+    ${kepala('Kelola akun', 'Nonaktifkan akun yang disalahgunakan, beri peran admin ke petugas sarpras, atau buat sandi sementara untuk pengguna yang lupa.',
+      html`<button id="ekspor-akun" type="button" class="btn-ghost">${ikon('download', 'icon-sm')}Ekspor CSV</button>`)}
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="seg overflow-x-auto" role="group" aria-label="Filter akun">
+        ${FILTER.map((x) => html`<button type="button" data-k="${x[0]}" data-v="${x[1]}" aria-pressed="${dipilih(x)}">${x[2]}</button>`)}
+      </div>
+      <form id="cari-akun" class="relative lg:w-80" role="search">
+        <label for="qa" class="sr-only">Cari akun</label>
+        <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted">${ikon('search', 'icon-sm')}</span>
+        <input id="qa" type="search" class="input pl-9" placeholder="Cari nama, email, NIS/NIP" value="${f.q}">
+      </form>
+    </div>
+    <section class="panel mt-4 overflow-hidden" id="hasil-akun" aria-live="polite"></section>`);
+
+  const ubah = (baru) => {
+    const p = new URLSearchParams({ ...f, ...baru });
+    [...p.keys()].forEach((k) => !p.get(k) && p.delete(k));
+    location.hash = `#/pengguna${p.size ? `?${p}` : ''}`;
+  };
+  el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => ubah({ role: '', aktif: '', page: '', ...(b.dataset.k ? { [b.dataset.k]: b.dataset.v } : {}) })));
+  $('#cari-akun', el).onsubmit = (e) => { e.preventDefault(); ubah({ q: $('#qa', el).value.trim(), page: '' }); };
+  const filterUrl = () => {
+    const p = new URLSearchParams();
+    ['q', 'role', 'aktif'].forEach((k) => f[k] && p.set(k, f[k]));
+    return p;
+  };
+  $('#ekspor-akun', el).onclick = async () => {
+    try {
+      const url = URL.createObjectURL(await api.blob(`/users-export?${filterUrl()}`));
+      Object.assign(document.createElement('a'), { href: url, download: `daftar-pengguna-simsar-${new Date().toISOString().slice(0, 10)}.csv` }).click();
+      URL.revokeObjectURL(url);
+      toast('File CSV daftar akun berhasil diunduh.');
+    } catch (err) {
+      toast(`Ekspor gagal: ${err.message}`, 'error');
+    }
+  };
+
+  const hasil = $('#hasil-akun', el);
+  const p = filterUrl();
+  p.set('per_page', 15);
+  p.set('page', f.page);
+  const path = `/users?${p}`;
+  const segarkan = () => { [...cache.keys()].filter((k) => k.startsWith('/users')).forEach((k) => cache.delete(k)); simpanCache(); pengguna(el, query); };
+  return muat(hasil, [path], (res) => {
+    if (!res.data.length) return render(hasil, kosong('users-round', 'Tidak ada akun yang cocok', 'Coba kata kunci lain atau pilih filter Semua.'));
+    const { current_page: hal, last_page: akhir, total } = res.meta;
+    render(hasil, html`<div class="overflow-x-auto"><table class="table">
+      <thead><tr><th scope="col">Nama</th><th scope="col" class="hidden md:table-cell">Jenis</th><th scope="col" class="hidden sm:table-cell">Laporan</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Aksi</span></th></tr></thead>
+      <tbody>${res.data.map((u) => html`<tr class="cursor-default">
+        <td><span class="block font-medium">${u.nama}${u.id === akun.id ? html` <span class="text-xs font-normal text-muted">(kamu)</span>` : ''}</span><span class="block text-xs text-muted">${u.email}</span></td>
+        <td class="hidden md:table-cell"><span class="block">${u.jenis}</span><span class="kode text-xs text-muted">${u.nis_nip || ''}</span></td>
+        <td class="num hidden sm:table-cell">${u.jumlah_laporan}</td>
+        <td>${u.is_active ? raw('<span class="chip-done">Aktif</span>') : raw('<span class="chip-wait">Nonaktif</span>')}</td>
+        <td class="text-right">${u.id === akun.id ? '' : html`<div class="flex flex-wrap justify-end gap-1.5">
+          <button type="button" class="btn-ghost btn-sm" data-aksi="aktif" data-id="${u.id}">${u.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+          <button type="button" class="btn-ghost btn-sm" data-aksi="peran" data-id="${u.id}">${u.role === 'admin' ? 'Jadikan pelapor' : 'Jadikan admin'}</button>
+          <button type="button" class="btn-ghost btn-sm" data-aksi="sandi" data-id="${u.id}">Reset sandi</button></div>`}</td></tr>`)}</tbody></table></div>
+      <div class="flex items-center justify-between gap-3 bg-canvas/60 px-4 py-3 text-sm text-muted">
+        <p class="num">${total} akun, halaman ${hal} dari ${akhir}</p>
+        <div class="flex gap-2">
+          <button type="button" class="btn-ghost btn-sm" data-hal="${hal - 1}" ${hal <= 1 ? raw('disabled') : ''}>${ikon('chevron-left', 'icon-sm')}Sebelumnya</button>
+          <button type="button" class="btn-ghost btn-sm" data-hal="${hal + 1}" ${hal >= akhir ? raw('disabled') : ''}>Berikutnya${ikon('chevron-right', 'icon-sm')}</button>
+        </div></div>`);
+    hasil.querySelectorAll('[data-hal]').forEach((b) => (b.onclick = () => ubah({ page: b.dataset.hal })));
+    hasil.querySelectorAll('[data-aksi]').forEach((b) => (b.onclick = async () => {
+      const u = res.data.find((x) => x.id === +b.dataset.id);
+      try {
+        if (b.dataset.aksi === 'aktif') {
+          const ya = await konfirmasi(u.is_active
+            ? { judul: `Nonaktifkan ${u.nama}?`, pesan: 'Akun ini langsung keluar dan tidak bisa masuk sampai diaktifkan lagi. Laporannya tetap tersimpan.', tombol: 'Nonaktifkan', bahaya: true }
+            : { judul: `Aktifkan ${u.nama}?`, pesan: 'Akun ini bisa masuk dan mengirim laporan lagi.', tombol: 'Aktifkan' });
+          if (!ya) return;
+          await api.patch(`/users/${u.id}`, { is_active: !u.is_active });
+          toast(`${u.nama} ${u.is_active ? 'dinonaktifkan' : 'diaktifkan'}.`);
+        } else if (b.dataset.aksi === 'peran') {
+          const jadiAdmin = u.role !== 'admin';
+          const ya = await konfirmasi(jadiAdmin
+            ? { judul: `Jadikan ${u.nama} admin?`, pesan: 'Admin bisa melihat semua laporan, mengubah status, dan mengelola akun lain.', tombol: 'Jadikan admin' }
+            : { judul: `Jadikan ${u.nama} pelapor?`, pesan: 'Akses admin dicabut. Akun ini hanya bisa mengirim dan melihat laporannya sendiri.', tombol: 'Cabut admin', bahaya: true });
+          if (!ya) return;
+          await api.patch(`/users/${u.id}`, { role: jadiAdmin ? 'admin' : 'pengguna' });
+          toast(`Peran ${u.nama} diubah menjadi ${jadiAdmin ? 'admin' : 'pelapor'}.`);
+        } else {
+          if (!await konfirmasi({ judul: `Reset sandi ${u.nama}?`, pesan: 'Sandi lama tidak berlaku lagi. Sandi sementara akan ditampilkan sekali untuk kamu berikan ke pemilik akun.', tombol: 'Buat sandi sementara', bahaya: true })) return;
+          const { sandi_sementara: s } = await api.post(`/users/${u.id}/reset-sandi`);
+          await konfirmasi({ judul: 'Sandi sementara', pesan: `Berikan sandi ini ke ${u.nama} (${u.email}): ${s} — minta ia segera menggantinya di halaman Profil. Sandi ini tidak ditampilkan lagi.`, tombol: 'Sudah dicatat' });
+          return;
+        }
+        segarkan();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
+  }, () => pengguna(el, query));
+}
+
 /* ---------- Halaman: Notifikasi ---------- */
 function jenisNotif(n) {
   if (/selesai/i.test(n.judul)) return ['circle-check', 'bg-done-bg text-done'];
   if (/diproses/i.test(n.judul)) return ['wrench', 'bg-proc-bg text-proc'];
+  if (/tanggapan/i.test(n.judul)) return ['message-circle', 'bg-sky text-navy'];
   if (/baru|menunggu/i.test(n.judul)) return ['inbox', 'bg-wait-bg text-wait'];
   return ['bell', 'bg-sky text-navy'];
 }
@@ -724,8 +949,8 @@ function profil(el) {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) return toast('Ukuran foto lebih dari 5 MB.', 'error');
     const data = new FormData();
-    data.append('foto', file);
     try {
+      data.append('foto', await kecilkanFoto(file, 800));
       const res = await api.post('/me/foto', data);
       simpanAkun(res.user);
       toast('Foto profil berhasil diperbarui.');
@@ -742,6 +967,7 @@ const HALAMAN = {
   laporan: [() => (admin() ? 'Kelola laporan' : 'Laporan saya'), laporan],
   lapor: ['Buat laporan', lapor],
   statistik: ['Statistik', statistik],
+  pengguna: ['Kelola akun', pengguna],
   notifikasi: ['Notifikasi', notifikasi],
   profil: ['Profil', profil],
 };
