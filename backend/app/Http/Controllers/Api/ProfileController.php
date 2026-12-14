@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\Berkas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,20 +46,14 @@ class ProfileController extends Controller
         $user = $request->user();
 
         $lama = $user->foto_profil;
-        $path = $request->file('foto')->store("profil/{$user->id}", 'local');
-        $user->forceFill(['foto_profil' => $path])->save();
-        if ($lama) {
-            Storage::disk('local')->delete($lama);
-        }
+        $user->forceFill(['foto_profil' => Berkas::simpan($request->file('foto'), "profil/{$user->id}")])->save();
+        Berkas::hapus($lama);
 
         return response()->json(['user' => $user->toApi()]);
     }
 
     public function foto(Request $request): Response
     {
-        $path = $request->user()->foto_profil;
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-
-        return Storage::disk('local')->response($path);
+        return Berkas::respon($request->user()->foto_profil);
     }
 }

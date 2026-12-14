@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\DamageReport;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\Berkas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -47,11 +47,11 @@ class ReportController extends Controller
 
         $report = new DamageReport($data);
         $report->user_id = $request->user()->id;
-        if ($request->hasFile('foto')) {
-            $report->foto_path = $request->file('foto')->store('laporan/'.date('Y'), 'local');
-        }
 
         DB::transaction(function () use ($report, $request) {
+            if ($request->hasFile('foto')) {
+                $report->foto_path = Berkas::simpan($request->file('foto'), 'laporan/'.date('Y'));
+            }
             $report->save();
             $report->logs()->create(['changed_by' => $request->user()->id, 'status_baru' => 'Menunggu']);
             // Beri tahu semua admin aktif bahwa ada laporan baru
@@ -76,9 +76,8 @@ class ReportController extends Controller
     public function foto(Request $request, DamageReport $report): Response
     {
         $this->authorizeView($request, $report);
-        abort_unless($report->foto_path && Storage::disk('local')->exists($report->foto_path), 404);
 
-        return Storage::disk('local')->response($report->foto_path);
+        return Berkas::respon($report->foto_path);
     }
 
     public function updateStatus(Request $request, DamageReport $report): JsonResponse

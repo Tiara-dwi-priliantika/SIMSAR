@@ -7,7 +7,6 @@ use App\Models\DamageReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ApiAksesTest extends TestCase
@@ -127,19 +126,21 @@ class ApiAksesTest extends TestCase
 
     public function test_buat_laporan_dengan_foto_dan_admin_mendapat_notifikasi(): void
     {
-        Storage::fake('local');
         $u = User::factory()->create();
         $admin = User::factory()->admin()->create();
+        $foto = UploadedFile::fake()->image('kursi.jpg', 640, 480);
 
         $res = $this->post('/api/reports', [
             'kategori' => 'Meja dan Kursi', 'lokasi' => 'Ruang Kelas 10B', 'deskripsi' => 'Kaki kursi patah',
-            'foto' => UploadedFile::fake()->image('kursi.jpg'),
+            'foto' => $foto,
         ], $this->token($u) + ['Accept' => 'application/json'])->assertCreated();
 
         $id = $res->json('data.id');
         $this->assertTrue($res->json('data.ada_foto'));
         $this->assertSame('Menunggu', $res->json('data.status'));
-        $this->get("/api/reports/{$id}/foto", $this->token($u))->assertOk();
+        // Foto tersimpan di database dan kembali utuh byte per byte
+        $f = $this->get("/api/reports/{$id}/foto", $this->token($u))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame(file_get_contents($foto->getPathname()), $f->getContent());
         $this->getJson('/api/notifications', $this->token($admin))->assertJsonPath('belum_dibaca', 1);
 
         // Kategori di luar daftar dan deskripsi > 500 karakter ditolak
@@ -192,5 +193,18 @@ class ApiAksesTest extends TestCase
         $this->assertSame("'+1", ReportController::csvAman('+1'));
         $this->assertSame("'@SUM(A1)", ReportController::csvAman('@SUM(A1)'));
         $this->assertSame('Proyektor', ReportController::csvAman('Proyektor'));
+    }
+
+    public function test_ganti_foto_profil_menghapus_foto_lama_dari_database(): void
+    {
+        $u = User::factory()->create();
+        $h = $this->token($u) + ['Accept' => 'application/json'];
+
+        $this->get('/api/me/foto', $h)->assertNotFound();
+        $this->post('/api/me/foto', ['foto' => UploadedFile::fake()->image('a.png')], $h)->assertOk();
+        $this->post('/api/me/foto', ['foto' => UploadedFile::fake()->image('b.png')], $h)->assertOk();
+
+        $this->assertSame(1, \DB::table('berkas')->count());
+        $this->get('/api/me/foto', $h)->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 }
