@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // Render menaruh aplikasi di belakang proxy HTTPS
         $middleware->trustProxies(at: '*');
+        // Tidak ada halaman login web: tamu tanpa header JSON tetap dapat 401, bukan error route 'login'
+        $middleware->redirectGuestsTo('/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $r) => $r->is('api/*') || $r->expectsJson());

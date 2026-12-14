@@ -4,7 +4,7 @@ const lokal = ['localhost', '127.0.0.1', ''].includes(location.hostname);
 // Ganti URL Render di bawah setelah layanan simsar-api dibuat.
 export const API_URL = lokal
   ? `http://${location.hostname || '127.0.0.1'}:8000/api`
-  : 'https://simsar-api.onrender.com/api';
+  : 'https://simsar-api-q9zd.onrender.com/api';
 
 // Sama dengan DamageReport::KATEGORI di backend dan daftar di aplikasi Flutter.
 export const KATEGORI = [

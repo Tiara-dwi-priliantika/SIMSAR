@@ -2,7 +2,7 @@
     <!-- Wajib di APK release agar aplikasi bisa memanggil API SIMSAR -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="simsar"
+        android:label="SIMSAR"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

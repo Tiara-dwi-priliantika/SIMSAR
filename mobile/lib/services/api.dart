@@ -16,12 +16,15 @@ class ApiException implements Exception {
 
 /// Klien REST API SIMSAR: token JWT di secure storage, refresh otomatis sekali saat 401.
 class Api {
-  // Ganti lewat: flutter run --dart-define=API_URL=https://simsar-api.onrender.com/api
+  // Build release (APK) memakai server online; debug memakai backend lokal.
+  // Bisa diganti lewat: --dart-define=API_URL=https://.../api
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: kIsWeb
-        ? 'http://127.0.0.1:8000/api'
-        : 'http://10.0.2.2:8000/api',
+    defaultValue: kReleaseMode
+        ? 'https://simsar-api-q9zd.onrender.com/api'
+        : kIsWeb
+            ? 'http://127.0.0.1:8000/api'
+            : 'http://10.0.2.2:8000/api',
   );
 
   static const _storage = FlutterSecureStorage();
