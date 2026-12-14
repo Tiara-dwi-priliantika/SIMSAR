@@ -12,6 +12,9 @@ Route::prefix('auth')->group(function () {
     Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,1');
 });
 
+// Angka agregat untuk landing page (tanpa nama pelapor atau isi laporan)
+Route::get('public/stats', [ReportController::class, 'stats'])->middleware('throttle:60,1');
+
 Route::middleware(['auth:api', 'active'])->group(function () {
     Route::post('auth/logout', [AuthController::class, 'logout']);
 

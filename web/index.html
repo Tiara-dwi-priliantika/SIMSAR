@@ -10,69 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- shortcut: Tailwind browser build (tanpa proses build), ganti ke Tailwind CLI saat web digabung dengan backend -->
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-  <style type="text/tailwindcss">
-    @theme {
-      --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-      --color-canvas: #FAFAFA;
-      --color-surface: #FFFFFF;
-      --color-ink: #0F172A;
-      --color-muted: #64748B;
-      --color-line: #E2E8F0;
-      --color-navy: #123B5D;
-      --color-navy-hover: #0C2A44;
-      --color-blue: #2F80C0;
-      --color-sky: #EAF4FB;
-      --color-wait-bg: #FEF3E6;
-      --color-wait: #9A4A0B;
-      --color-proc-bg: #EAF4FB;
-      --color-proc: #1D5F94;
-      --color-done-bg: #E8F6EE;
-      --color-done: #17723F;
-    }
-    @layer base {
-      html { scroll-behavior: smooth; }
-      body { @apply bg-canvas text-ink font-sans antialiased; line-height: 1.6; font-size-adjust: from-font; }
-      h1, h2, h3 { letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; }
-      p { text-wrap: pretty; }
-      :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 3px; border-radius: 6px; }
-      [id] { scroll-margin-top: 5rem; }
-    }
-    @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-colors duration-200 cursor-pointer min-h-11; }
-    @utility chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap; }
-    @layer components {
-      .btn-primary { @apply btn bg-navy text-white hover:bg-navy-hover; }
-      .btn-ghost { @apply btn border border-line bg-surface text-ink hover:border-slate-300; }
-      .panel { @apply rounded-2xl border border-line bg-surface; }
-      .lift { transition: border-color .2s, translate .2s; }
-      .lift:hover { @apply border-slate-300; translate: 0 -2px; }
-      .chip-wait { @apply chip bg-wait-bg text-wait; }
-      .chip-proc { @apply chip bg-proc-bg text-proc; }
-      .chip-done { @apply chip bg-done-bg text-done; }
-      .num { font-variant-numeric: tabular-nums; }
-      .icon { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; flex-shrink: 0; }
-
-      /* Navigasi: popover di layar sempit, baris biasa di layar lebar */
-      .site-menu { @apply rounded-xl border border-line bg-surface p-2 shadow-lg; position: fixed; inset: auto; inset-block-start: 4.25rem; inset-inline-end: 1rem; inline-size: min(80dvw, 18rem); margin: 0; }
-      .site-menu a { @apply block rounded-lg px-3 py-2.5 text-sm font-medium text-ink hover:bg-canvas; }
-    }
-    /* shortcut: titik pindah tetap 768px (bukan pengukuran ResizeObserver), cukup untuk 4 tautan pendek */
-    @media (width >= 768px) {
-      .menu-button { display: none; }
-      .site-menu { position: static; display: flex; gap: .25rem; inline-size: auto; border: 0; padding: 0; box-shadow: none; background: transparent; }
-      .site-menu a { @apply text-muted hover:text-ink hover:bg-transparent; }
-    }
-    /* Satu momen animasi: langkah status di kartu hero muncul berurutan saat halaman dibuka */
-    @media (prefers-reduced-motion: no-preference) {
-      .step { animation: step-in .5s ease-out both; }
-      .step:nth-child(1) { animation-delay: .3s; } .step:nth-child(2) { animation-delay: .75s; } .step:nth-child(3) { animation-delay: 1.2s; }
-      @keyframes step-in { from { opacity: 0; translate: 0 6px; } }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .lift:hover { translate: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="css/simsar.css">
 </head>
 <body>
   <a href="#utama" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn-primary">Lewati ke konten</a>
@@ -270,49 +208,25 @@
         </div>
 
         <div class="mt-12 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
-          <!-- Donat: sarana rusak per kategori (total 40, sama dengan Total laporan) -->
+          <!-- Donat sarana rusak per kategori: diisi dari /api/public/stats (angka agregat saja) -->
           <figure class="rounded-2xl border border-white/15 bg-white/5 p-6 sm:p-8">
             <figcaption class="font-semibold">Sarana rusak per kategori</figcaption>
-            <div class="mt-6 grid items-center gap-8 sm:grid-cols-[13rem_1fr]">
-              <div class="relative mx-auto w-52 sm:w-full">
-                <svg viewBox="0 0 42 42" class="-rotate-90" role="img" aria-labelledby="donat-judul">
-                  <title id="donat-judul">Grafik donat: 40 laporan. Meja dan kursi 12, lampu dan listrik 8, komputer dan laptop 7, toilet dan sanitasi 5, proyektor 4, lainnya 4.</title>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="rgb(255 255 255 / .08)" stroke-width="5"/>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="29.4 70.6" stroke-dashoffset="0"/>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="#7DB9E8" stroke-width="5" stroke-dasharray="19.4 80.6" stroke-dashoffset="-30"/>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="#F2994A" stroke-width="5" stroke-dasharray="16.9 83.1" stroke-dashoffset="-50"/>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="#5FD08E" stroke-width="5" stroke-dasharray="11.9 88.1" stroke-dashoffset="-67.5"/>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="#F2C94C" stroke-width="5" stroke-dasharray="9.4 90.6" stroke-dashoffset="-80"/>
-                  <circle cx="21" cy="21" r="15.915" fill="none" stroke="#9AAFC4" stroke-width="5" stroke-dasharray="9.4 90.6" stroke-dashoffset="-90"/>
-                </svg>
-                <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span class="num text-4xl font-bold tracking-tight">40</span>
-                  <span class="text-xs text-white/70">laporan</span>
-                </div>
-              </div>
-              <ul class="space-y-2.5 text-sm">
-                <li class="flex items-center gap-3"><span class="h-2.5 w-2.5 shrink-0 rounded-full bg-white"></span><span class="flex-1">Meja dan kursi</span><span class="num font-semibold">12</span><span class="num w-10 text-right text-white/60">30%</span></li>
-                <li class="flex items-center gap-3"><span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#7DB9E8]"></span><span class="flex-1">Lampu dan listrik</span><span class="num font-semibold">8</span><span class="num w-10 text-right text-white/60">20%</span></li>
-                <li class="flex items-center gap-3"><span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F2994A]"></span><span class="flex-1">Komputer dan laptop</span><span class="num font-semibold">7</span><span class="num w-10 text-right text-white/60">18%</span></li>
-                <li class="flex items-center gap-3"><span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#5FD08E]"></span><span class="flex-1">Toilet dan sanitasi</span><span class="num font-semibold">5</span><span class="num w-10 text-right text-white/60">13%</span></li>
-                <li class="flex items-center gap-3"><span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F2C94C]"></span><span class="flex-1">Proyektor</span><span class="num font-semibold">4</span><span class="num w-10 text-right text-white/60">10%</span></li>
-                <li class="flex items-center gap-3"><span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#9AAFC4]"></span><span class="flex-1">Lainnya</span><span class="num font-semibold">4</span><span class="num w-10 text-right text-white/60">10%</span></li>
-              </ul>
-            </div>
+            <p class="mt-1 text-sm text-white/60">Arahkan kursor atau ketuk bagian grafik untuk melihat rinciannya.</p>
+            <div class="mt-6" id="donat-kategori"><div class="h-52 animate-pulse rounded-xl bg-white/10"></div></div>
           </figure>
 
           <div class="grid content-start grid-cols-3 gap-3 sm:gap-4 lg:grid-cols-1 xl:grid-cols-3">
             <div class="col-span-3 rounded-2xl bg-wait-bg p-6 text-ink lg:col-span-1 xl:col-span-3">
               <p class="text-sm font-semibold text-wait">Menunggu verifikasi</p>
-              <p class="num mt-1 text-5xl font-bold tracking-tight">6</p>
-              <p class="mt-3 text-sm text-ink/80">Laporan terlama masuk 2 hari lalu: wastafel toilet bocor.</p>
+              <p class="num mt-1 text-5xl font-bold tracking-tight" data-angka="Menunggu">-</p>
+              <p class="mt-3 text-sm text-ink/80">Laporan yang baru masuk dan belum diperiksa pengelola sarpras.</p>
             </div>
-            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 sm:p-5"><p class="text-sm text-white/70">Diproses</p><p class="num mt-1 text-3xl font-bold tracking-tight">9</p></div>
-            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 sm:p-5"><p class="text-sm text-white/70">Selesai</p><p class="num mt-1 text-3xl font-bold tracking-tight">25</p></div>
-            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 sm:p-5"><p class="text-sm text-white/70">Total laporan</p><p class="num mt-1 text-3xl font-bold tracking-tight">40</p></div>
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 sm:p-5"><p class="text-sm text-white/70">Diproses</p><p class="num mt-1 text-3xl font-bold tracking-tight" data-angka="Diproses">-</p></div>
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 sm:p-5"><p class="text-sm text-white/70">Selesai</p><p class="num mt-1 text-3xl font-bold tracking-tight" data-angka="Selesai">-</p></div>
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 sm:p-5"><p class="text-sm text-white/70">Total laporan</p><p class="num mt-1 text-3xl font-bold tracking-tight" data-angka="total">-</p></div>
           </div>
         </div>
-        <p class="mt-6 text-sm text-white/60">Angka di bagian ini hanya contoh. Data asli tampil setelah masuk sistem.</p>
+        <p class="mt-6 text-sm text-white/60" id="ket-ringkasan">Angka diambil langsung dari laporan yang masuk ke SIMSAR.</p>
       </div>
     </section>
 
@@ -336,13 +250,6 @@
   </footer>
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script>
-    lucide.createIcons();
-    // Tutup menu HP setelah tautan dipilih
-    document.querySelectorAll('#site-menu a').forEach(a => a.addEventListener('click', () => {
-      const m = document.getElementById('site-menu');
-      if (m.matches(':popover-open')) m.hidePopover();
-    }));
-  </script>
+  <script type="module" src="js/landing.js"></script>
 </body>
 </html>

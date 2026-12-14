@@ -1,0 +1,143 @@
+/* Sumber CSS SIMSAR. Build: npm run build (hasil: css/simsar.css). Jangan edit css/simsar.css langsung. */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #F7F9FC;
+  --color-surface: #FFFFFF;
+  --color-ink: #0F172A;
+  --color-muted: #5B6676;
+  --color-line: #E2E8F0;
+  --color-line-strong: #CBD5E1;
+  --color-navy: #123B5D;
+  --color-navy-hover: #0C2A44;
+  --color-navy-soft: #1B4A72;
+  --color-blue: #2F80C0;
+  --color-sky: #EAF4FB;
+  --color-wait-bg: #FEF3E6;
+  --color-wait: #9A4A0B;
+  --color-wait-dot: #F2994A;
+  --color-proc-bg: #EAF4FB;
+  --color-proc: #1D5F94;
+  --color-proc-dot: #2F80C0;
+  --color-done-bg: #E8F6EE;
+  --color-done: #17723F;
+  --color-done-dot: #27AE60;
+  --color-danger: #B42318;
+  --color-danger-bg: #FEF3F2;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-canvas text-ink font-sans antialiased; line-height: 1.6; }
+  h1, h2, h3 { letter-spacing: -0.025em; line-height: 1.2; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 6px; }
+  [id] { scroll-margin-top: 5rem; }
+  [hidden] { display: none !important; }
+}
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer min-h-10 disabled:cursor-not-allowed disabled:opacity-60; }
+@utility chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap; }
+
+@layer components {
+  .btn-primary { @apply btn bg-navy text-white hover:bg-navy-hover; }
+  .btn-ghost { @apply btn border border-line bg-surface text-ink hover:border-line-strong hover:bg-canvas; }
+  .btn-danger { @apply btn border border-danger/30 bg-surface text-danger hover:bg-danger-bg; }
+  .btn-sm { @apply min-h-8 px-3 py-1.5 text-xs; }
+  .panel { @apply min-w-0 rounded-xl border border-line bg-surface; }
+  .lift { transition: border-color .2s, translate .2s; }
+  .lift:hover { @apply border-line-strong; translate: 0 -2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .icon { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; flex-shrink: 0; }
+  .icon-sm { width: 1rem; height: 1rem; stroke-width: 2; flex-shrink: 0; }
+
+  /* Status: teks gelap di atas latar lembut agar lolos kontras AA */
+  .chip-wait { @apply chip bg-wait-bg text-wait; }
+  .chip-proc { @apply chip bg-proc-bg text-proc; }
+  .chip-done { @apply chip bg-done-bg text-done; }
+
+  /* Jalur status 3 langkah: elemen khas SIMSAR di tabel, detail, dan beranda */
+  .track { @apply flex items-center gap-1; }
+  .track > span { @apply h-1.5 flex-1 rounded-full bg-line; }
+  .track[data-status="Menunggu"] > span:nth-child(-n+1) { @apply bg-wait-dot; }
+  .track[data-status="Diproses"] > span:nth-child(-n+2) { @apply bg-proc-dot; }
+  .track[data-status="Selesai"] > span { @apply bg-done-dot; }
+
+  /* Form */
+  .field { @apply grid gap-1.5; }
+  .label { @apply text-sm font-semibold text-ink; }
+  .hint { @apply text-xs text-muted; }
+  .input { @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 transition-colors; }
+  .input:hover { @apply border-muted/60; }
+  .input:focus { @apply border-blue outline-none ring-3 ring-blue/15; }
+  .input[aria-invalid="true"] { @apply border-danger ring-danger/15; }
+  .error-text { @apply text-xs font-medium text-danger; }
+
+  /* Tabel laporan */
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-line px-4 py-3 text-xs font-semibold text-muted; }
+  .table td { @apply border-b border-line px-4 py-3 align-middle; }
+  .table tbody tr { @apply cursor-pointer transition-colors; }
+  .table tbody tr:hover { @apply bg-canvas; }
+
+  /* Navigasi dashboard */
+  .nav-link { @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white; }
+  .nav-link[aria-current="page"] { @apply bg-white text-navy; }
+  .nav-badge { @apply tabular-nums ml-auto rounded-full bg-wait-dot px-2 text-xs font-bold text-navy; }
+
+  /* Segmen filter status */
+  .seg { @apply inline-flex rounded-lg border border-line bg-surface p-1; }
+  .seg button { @apply rounded-md px-3 py-1.5 text-sm font-medium text-muted transition-colors cursor-pointer; }
+  .seg button[aria-pressed="true"] { @apply bg-navy text-white; }
+
+  /* Popup notifikasi aksi (toast) */
+  .toast-wrap { @apply pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:items-end; }
+  .toast { @apply pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border bg-surface px-4 py-3 text-sm shadow-lg; }
+  .toast[data-type="ok"] { @apply border-done/30; }
+  .toast[data-type="ok"] .toast-icon { @apply text-done; }
+  .toast[data-type="error"] { @apply border-danger/30; }
+  .toast[data-type="error"] .toast-icon { @apply text-danger; }
+
+  /* Panel detail dari kanan & lightbox foto (pakai <dialog>, Esc menutup) */
+  .drawer { @apply m-0 ml-auto h-dvh max-h-none w-full max-w-xl border-0 bg-surface p-0 shadow-2xl; }
+  .drawer::backdrop, .lightbox::backdrop, .confirm::backdrop { background: rgb(15 23 42 / .45); }
+  .lightbox { @apply m-auto max-h-[92dvh] max-w-[92vw] rounded-xl border-0 bg-transparent p-0; }
+  .confirm { @apply m-auto w-[min(92vw,26rem)] rounded-xl border-0 bg-surface p-6 shadow-2xl; }
+
+  /* Tooltip grafik */
+  .chart-tip { @apply pointer-events-none fixed z-[80] rounded-lg bg-ink px-3 py-2 text-xs text-white shadow-lg; }
+  .chart-seg { transition: opacity .15s, stroke-width .15s; cursor: pointer; }
+  .chart-seg:focus-visible { outline: none; stroke-width: 7; }
+  .chart-dim .chart-seg:not(.is-active) { opacity: .35; }
+
+  .skeleton { @apply animate-pulse rounded-md bg-line/70; }
+
+  /* Navigasi landing: popover di layar sempit, baris biasa di layar lebar */
+  .site-menu { @apply rounded-xl border border-line bg-surface p-2 shadow-lg; position: fixed; inset: auto; inset-block-start: 4.25rem; inset-inline-end: 1rem; inline-size: min(80dvw, 18rem); margin: 0; }
+  .site-menu a { @apply block rounded-lg px-3 py-2.5 text-sm font-medium text-ink hover:bg-canvas; }
+}
+
+@media (width >= 768px) {
+  .menu-button { display: none; }
+  .site-menu { position: static; display: flex; gap: .25rem; inline-size: auto; border: 0; padding: 0; box-shadow: none; background: transparent; }
+  .site-menu a { @apply text-muted hover:text-ink hover:bg-transparent; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Satu momen animasi di landing: langkah status di kartu hero muncul berurutan */
+  .step { animation: step-in .5s ease-out both; }
+  .step:nth-child(1) { animation-delay: .3s; } .step:nth-child(2) { animation-delay: .75s; } .step:nth-child(3) { animation-delay: 1.2s; }
+  @keyframes step-in { from { opacity: 0; translate: 0 6px; } }
+  /* Gerak yang menjawab aksi pengguna: toast masuk, panel detail bergeser masuk */
+  .toast { animation: toast-in .2s ease-out; }
+  @keyframes toast-in { from { opacity: 0; translate: 0 8px; } }
+  .drawer[open] { animation: drawer-in .22s ease-out; }
+  @keyframes drawer-in { from { translate: 24px 0; opacity: .6; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .lift:hover { translate: none; }
+  .skeleton { animation: none; }
+}

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk — SIMSAR</title>
+  <meta name="description" content="Masuk atau daftar akun SIMSAR untuk melaporkan dan memantau kerusakan sarana sekolah.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='7' fill='%23123B5D'/%3E%3Cpath d='M8 19V12l6-4 6 4v7' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/simsar.css">
+</head>
+<body class="min-h-dvh">
+  <div class="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
+    <!-- Panel identitas: hanya di layar lebar -->
+    <aside class="relative hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
+      <a href="index.html" class="flex items-center gap-2.5 text-lg font-bold">
+        <svg viewBox="0 0 28 28" class="h-8 w-8" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#fff"/><path d="M8 19V12l6-4 6 4v7" fill="none" stroke="#123B5D" stroke-width="2"/></svg>
+        SIMSAR
+      </a>
+      <div class="max-w-md">
+        <h1 class="text-4xl font-bold">Satu tempat untuk semua laporan kerusakan sekolah.</h1>
+        <p class="mt-4 text-white/75">Siswa dan guru mengirim laporan dengan foto. Pengelola sarpras memverifikasi, menangani, lalu menandainya selesai.</p>
+        <ol class="mt-10 space-y-4 text-sm">
+          <li class="flex items-center gap-3"><span class="grid h-8 w-8 place-items-center rounded-full bg-wait-dot text-navy"><i data-lucide="clock-3" class="icon-sm"></i></span>Laporan masuk dan menunggu verifikasi</li>
+          <li class="flex items-center gap-3"><span class="grid h-8 w-8 place-items-center rounded-full bg-proc-dot"><i data-lucide="wrench" class="icon-sm"></i></span>Sarpras menangani dan memberi keterangan</li>
+          <li class="flex items-center gap-3"><span class="grid h-8 w-8 place-items-center rounded-full bg-done-dot text-navy"><i data-lucide="circle-check" class="icon-sm"></i></span>Pelapor mendapat notifikasi saat selesai</li>
+        </ol>
+      </div>
+      <p class="text-sm text-white/55">Pendidikan Teknologi Informasi, Universitas Lampung</p>
+    </aside>
+
+    <main id="utama" class="flex flex-col px-5 py-8 sm:px-10">
+      <div class="flex items-center justify-between">
+        <a href="index.html" class="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink">
+          <i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i>Kembali ke beranda
+        </a>
+        <a href="index.html" class="flex items-center gap-2 font-bold text-navy lg:hidden">
+          <svg viewBox="0 0 28 28" class="h-7 w-7" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" fill="#123B5D"/><path d="M8 19V12l6-4 6 4v7" fill="none" stroke="#fff" stroke-width="2"/></svg>SIMSAR
+        </a>
+      </div>
+
+      <div class="mx-auto my-auto w-full max-w-md py-10">
+        <div class="seg w-full" role="group" aria-label="Pilih formulir">
+          <button type="button" class="flex-1" data-tab="masuk" aria-pressed="true">Masuk</button>
+          <button type="button" class="flex-1" data-tab="daftar" aria-pressed="false">Daftar akun baru</button>
+        </div>
+
+        <p id="pesan-sesi" class="mt-6 flex items-start gap-2 rounded-lg bg-wait-bg px-3 py-2.5 text-sm text-wait" hidden>
+          <i data-lucide="info" class="icon-sm mt-0.5" aria-hidden="true"></i>Sesi kamu sudah berakhir. Silakan masuk lagi.
+        </p>
+
+        <!-- Masuk -->
+        <form id="form-masuk" class="mt-8 grid gap-5" novalidate>
+          <div>
+            <h2 class="text-2xl font-bold">Masuk ke SIMSAR</h2>
+            <p class="mt-1 text-sm text-muted">Gunakan email yang kamu daftarkan.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="m-email">Email</label>
+            <input class="input" id="m-email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label class="label" for="m-sandi">Kata sandi</label>
+            <div class="relative">
+              <input class="input pr-11" id="m-sandi" name="password" type="password" autocomplete="current-password" required>
+              <button type="button" class="lihat-sandi absolute inset-y-0 right-0 grid w-11 place-items-center text-muted hover:text-ink" aria-label="Tampilkan kata sandi"><i data-lucide="eye" class="icon-sm"></i></button>
+            </div>
+          </div>
+          <p class="error-text" data-error role="alert"></p>
+          <button class="btn-primary w-full" type="submit">Masuk</button>
+        </form>
+
+        <!-- Daftar -->
+        <form id="form-daftar" class="mt-8 grid gap-5" novalidate hidden>
+          <div>
+            <h2 class="text-2xl font-bold">Buat akun pelapor</h2>
+            <p class="mt-1 text-sm text-muted">Untuk siswa dan guru. Akun pengelola sarpras dibuat oleh sekolah.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="d-nama">Nama lengkap</label>
+            <input class="input" id="d-nama" name="nama" autocomplete="name" required maxlength="100">
+          </div>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div class="field">
+              <label class="label" for="d-nis">NIS atau NIP</label>
+              <input class="input num" id="d-nis" name="nis_nip" inputmode="numeric" pattern="[0-9]{5,30}" required>
+              <span class="hint">5–30 digit angka</span>
+            </div>
+            <div class="field">
+              <label class="label" for="d-email">Email</label>
+              <input class="input" id="d-email" name="email" type="email" autocomplete="email" required>
+            </div>
+          </div>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div class="field">
+              <label class="label" for="d-sandi">Kata sandi</label>
+              <input class="input" id="d-sandi" name="password" type="password" autocomplete="new-password" minlength="8" required>
+              <span class="hint">Minimal 8 karakter</span>
+            </div>
+            <div class="field">
+              <label class="label" for="d-sandi2">Ulangi kata sandi</label>
+              <input class="input" id="d-sandi2" name="password_confirmation" type="password" autocomplete="new-password" required>
+            </div>
+          </div>
+          <p class="error-text" data-error role="alert"></p>
+          <button class="btn-primary w-full" type="submit">Buat akun</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script type="module" src="js/masuk.js"></script>
+</body>
+</html>

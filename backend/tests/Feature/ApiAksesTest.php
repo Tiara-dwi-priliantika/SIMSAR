@@ -87,6 +87,15 @@ class ApiAksesTest extends TestCase
         $this->get('/api/reports-export', $this->token($admin))->assertOk();
     }
 
+    public function test_ringkasan_publik_hanya_angka_tanpa_data_pribadi(): void
+    {
+        $this->laporan(User::factory()->create(['nama' => 'Nama Rahasia']));
+
+        $res = $this->getJson('/api/public/stats')->assertOk()->assertJsonPath('total', 1);
+        $this->assertStringNotContainsString('Nama Rahasia', $res->getContent());
+        $this->assertStringNotContainsString('Tidak menyala', $res->getContent());
+    }
+
     public function test_pengguna_hanya_melihat_laporannya_sendiri(): void
     {
         [$a, $b] = User::factory()->count(2)->create();
