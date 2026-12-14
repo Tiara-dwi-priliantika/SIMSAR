@@ -44,6 +44,16 @@ Salah sandi saat login dibalas **422**, bukan 401, supaya aplikasi tidak mengira
 
 ### 1. Database di TiDB Cloud
 
+> **Status (14 Des 2026): sudah dibuat dan sudah dimigrasi.**
+> - Host: `gateway01.ap-southeast-1.prod.aws.tidbcloud.com`, port `4000`
+> - Database: `db_simsar`
+> - User aplikasi: `2JpBQJq6puDSH6s.user_simsar` (hak akses hanya ke `db_simsar`, bukan root)
+> - Sandi user aplikasi **tidak ditulis di repo** (repo ini publik). Sandinya ada di `backend/.env.tidb` di laptop pengembang (diabaikan git). Salin dari sana ke `DB_PASSWORD` di Render.
+> - Perintah dari laptop memakai file itu: `php artisan migrate --env=tidb --force`
+> - Akun root TiDB jangan dipakai oleh aplikasi. Setelah deploy berhasil, sebaiknya ganti sandi root di TiDB Cloud.
+
+Langkah awal yang sudah dijalankan (untuk referensi bila perlu membuat ulang):
+
 Buka cluster di TiDB Cloud, pilih **SQL Editor**, lalu jalankan (ganti sandi):
 
 ```sql
