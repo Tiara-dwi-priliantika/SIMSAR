@@ -52,12 +52,12 @@ async function pasangAvatar(el, besar = false) {
 
 async function segarkanLencana() {
   try {
-    const n = await api.get('/notifications');
+    const n = await ambil('/notifications');
     const b = $('#badge-notif');
     b.hidden = !n.belum_dibaca;
     b.textContent = n.belum_dibaca > 9 ? '9+' : n.belum_dibaca;
     if (admin()) {
-      const m = await api.get('/reports?status=Menunggu&per_page=1');
+      const m = await ambil('/reports?status=Menunggu&per_page=1');
       const bm = $('#badge-menunggu');
       if (bm) { bm.hidden = !m.meta.total; bm.textContent = m.meta.total; }
     }
@@ -78,6 +78,7 @@ addEventListener('keydown', (e) => e.key === 'Escape' && laci(false));
 $('#keluar').onclick = async () => {
   if (!(await konfirmasi({ judul: 'Keluar dari SIMSAR?', pesan: 'Kamu perlu masuk lagi untuk mengirim atau mengelola laporan.', tombol: 'Keluar', bahaya: true }))) return;
   try { await api.post('/auth/logout'); } catch { /* tetap keluar di perangkat ini */ }
+  bersihkanCache();
   sesi.hapus();
   flash('Kamu sudah keluar.');
   location.href = 'masuk.html';
@@ -98,17 +99,37 @@ function gagal(el, err, ulang) {
 }
 
 /* ---------- Data dengan cache: halaman yang pernah dibuka tampil seketika, lalu diperbarui di belakang ---------- */
-const cache = new Map();
-const bersihkanCache = () => cache.clear();
+// Cache disimpan di sessionStorage (per tab, per akun) supaya setelah refresh halaman tetap tampil seketika
+const KUNCI_CACHE = 'simsar_cache';
+const cache = new Map((() => {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(KUNCI_CACHE));
+    return c?.akun === akun?.id ? c.isi : [];
+  } catch { return []; }
+})());
+let tundaSimpan;
+const simpanCache = () => {
+  clearTimeout(tundaSimpan);
+  tundaSimpan = setTimeout(() => {
+    try { sessionStorage.setItem(KUNCI_CACHE, JSON.stringify({ akun: akun?.id, isi: [...cache] })); } catch { /* kuota penuh: cache tetap di memori */ }
+  }, 200);
+};
+const isiCache = (p, data) => { cache.set(p, data); simpanCache(); };
+const bersihkanCache = () => { cache.clear(); sessionStorage.removeItem(KUNCI_CACHE); };
+// Ambil data ke cache tanpa menampilkan apa pun; permintaan yang sama tidak dikirim dua kali
+const sedangAmbil = new Map();
+function ambil(p) {
+  if (!sedangAmbil.has(p)) sedangAmbil.set(p, api.get(p).then((d) => { isiCache(p, d); return d; }).finally(() => sedangAmbil.delete(p)));
+  return sedangAmbil.get(p);
+}
 
 function muat(el, paths, tampil, ulang) {
   const lama = paths.map((p) => cache.get(p));
   const adaLama = lama.every(Boolean);
   if (adaLama) tampil(...lama);
   else render(el, memuat());
-  return Promise.all(paths.map((p) => api.get(p)))
+  return Promise.all(paths.map(ambil))
     .then((baru) => {
-      paths.forEach((p, i) => cache.set(p, baru[i]));
       // el terlepas = pengguna sudah pindah halaman; data lama tidak boleh menimpa halaman baru
       if (el.isConnected && (!adaLama || JSON.stringify(baru) !== JSON.stringify(lama))) tampil(...baru);
     })
@@ -119,15 +140,13 @@ function muat(el, paths, tampil, ulang) {
     });
 }
 
-// Isi cache halaman utama di belakang setelah halaman pertama tampil
-async function prefetch() {
+// Isi cache semua halaman menu (termasuk filter status) sekaligus setelah halaman pertama tampil
+function prefetch() {
+  const daftar = ['', ...STATUS].map((s) => `/reports?per_page=15&page=1${s ? `&status=${s}` : ''}`);
   const paths = admin()
-    ? ['/stats', '/reports?status=Menunggu&per_page=100', '/reports?per_page=15&page=1', '/notifications']
-    : ['/reports?per_page=100', '/notifications', '/reports?per_page=15&page=1'];
-  for (const p of paths) {
-    if (cache.has(p)) continue;
-    try { cache.set(p, await api.get(p)); } catch { return; }
-  }
+    ? ['/stats', '/reports?status=Menunggu&per_page=100', '/notifications', ...daftar]
+    : ['/reports?per_page=100', '/notifications', ...daftar];
+  paths.filter((p) => !cache.has(p)).forEach((p) => ambil(p).catch(() => {}));
 }
 
 /* ---------- Foto terlindungi token ---------- */
@@ -162,116 +181,81 @@ const tabelLaporan = (data) => html`<div class="overflow-x-auto"><table class="t
   <tbody>${data.map(barisLaporan)}</tbody></table></div>`;
 
 function pasangBukaDetail(root) {
-  root.querySelectorAll('[data-buka]').forEach((el) => el.addEventListener('click', (e) => {
-    e.stopPropagation();
-    bukaDetail(+el.dataset.buka);
-  }));
+  root.querySelectorAll('[data-buka]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      bukaDetail(+el.dataset.buka);
+    });
+    // Detail sudah diambil saat kursor/jari mendekat, jadi panel terbuka tanpa menunggu
+    el.addEventListener('pointerenter', () => { const p = `/reports/${el.dataset.buka}`; if (!cache.has(p)) ambil(p).catch(() => {}); }, { once: true });
+  });
 }
 
 /* ---------- Halaman: Beranda ---------- */
-function berandaAdmin(el) {
-  return muat(el, ['/stats', '/reports?status=Menunggu&per_page=100'], (stat, antre) => {
-    const jumlah = Object.fromEntries(stat.per_status.map((s) => [s.status, s.jumlah]));
-    const antrean = antre.data.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); // paling lama menunggu di atas
-    render(el, html`
-      ${kepala(`Halo, ${akun.nama}`, antrean.length
-        ? `${jumlah.Menunggu} laporan menunggu verifikasi. Yang paling lama masuk ${sejak(antrean[0].created_at)}, mulai dari sana.`
-        : 'Semua laporan sudah diverifikasi. Laporan baru dari siswa dan guru akan muncul di antrean.',
-        html`<a href="#/laporan" class="btn-ghost">${ikon('clipboard-list', 'icon-sm')}Semua laporan</a>`)}
-      <section class="panel overflow-hidden" aria-labelledby="judul-antre">
-        <div class="panel-kepala bg-wait-bg/60">
-          <h3 id="judul-antre" class="flex items-center gap-2.5 font-bold"><span class="text-wait">${ikon('inbox')}</span>Perlu diverifikasi
-            <span class="num rounded-full bg-wait-dot px-2 text-xs font-bold text-navy">${jumlah.Menunggu || 0}</span></h3>
-          <a href="#/laporan?status=Menunggu" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a>
-        </div>
-        ${antrean.length ? html`<ul class="divide-y divide-line">${antrean.slice(0, 7).map((r) => {
-          const lama = hariMenunggu(r.created_at) >= 7;
-          return html`<li data-buka="${r.id}" class="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-canvas">
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg ${lama ? 'bg-danger-bg text-danger' : 'bg-wait-bg text-wait'}">${ikon(lama ? 'alarm-clock' : 'clock-3')}</span>
-            <div class="min-w-0 flex-1"><p class="truncate font-semibold">${r.kategori} <span class="font-normal text-muted">di</span> ${r.lokasi}</p>
-              <p class="truncate text-sm text-muted">${r.deskripsi}</p></div>
-            <div class="hidden w-44 shrink-0 text-sm lg:block"><p class="truncate">${r.pelapor?.nama}</p><p class="text-xs text-muted">${jenisPelapor(r.pelapor?.nis_nip)}</p></div>
-            <div class="hidden w-28 shrink-0 text-right sm:block"><p class="num text-sm font-semibold ${lama ? 'text-danger' : 'text-wait'}">${sejak(r.created_at)}</p><p class="kode text-xs text-muted">${r.kode}</p></div>
-            <button type="button" class="btn-ghost btn-sm">Periksa</button></li>`;
-        })}</ul>${antrean.length > 7 ? html`<a href="#/laporan?status=Menunggu" class="block border-t border-line px-5 py-3 text-sm font-semibold text-blue hover:bg-canvas">${antrean.length - 7} laporan lain menunggu</a>` : ''}`
-        : kosong('circle-check', 'Antrean kosong', 'Tidak ada laporan baru yang menunggu. Laporan baru akan muncul di sini.')}
-      </section>
-      <section class="mt-6" aria-labelledby="judul-status">
-        <div class="mb-3 flex items-baseline justify-between"><h3 id="judul-status" class="font-bold">Status semua laporan</h3><span class="num text-sm text-muted">${stat.total} laporan</span></div>
-        <div id="pita-status"></div>
-      </section>
-      <div class="mt-6 grid gap-6 lg:grid-cols-2">
-        <section class="panel p-5" aria-labelledby="judul-kat">
-          <div class="flex items-baseline justify-between"><h3 id="judul-kat" class="font-bold">Sarana paling sering rusak</h3><a href="#/statistik" class="text-sm font-semibold text-blue hover:underline">Statistik</a></div>
-          <div class="mt-4" id="batang-kat"></div>
-        </section>
-        <section class="panel p-5" aria-labelledby="judul-lok">
-          <h3 id="judul-lok" class="font-bold">Lokasi paling sering melapor</h3>
-          <div class="mt-4" id="batang-lok"></div>
-        </section>
-      </div>`);
-    pita($('#pita-status', el), stat.per_status.map((s) => ({ label: s.status, value: s.jumlah })));
-    batang($('#batang-kat', el), stat.per_kategori.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })));
-    batang($('#batang-lok', el), stat.per_lokasi.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })), { warna: '#123B5D' });
-    pasangBukaDetail(el);
-  }, () => berandaAdmin(el));
-}
-
-// Kartu pelacak laporan terakhir: tiga langkah seperti jalur status di tabel
-function pelacak(r) {
-  const tahap = STATUS.indexOf(r.status);
-  const warna = WARNA_STATUS[r.status];
-  const langkah = [
-    ['Dikirim', tanggal(r.created_at)],
-    ['Ditangani', tahap >= 1 ? 'Oleh sarpras' : 'Menunggu verifikasi'],
-    ['Selesai', r.tanggal_penyelesaian ? tanggal(r.tanggal_penyelesaian) : 'Belum'],
-  ];
-  return html`<button type="button" data-buka="${r.id}" class="block w-full rounded-xl bg-surface p-5 text-left text-ink shadow-lg shadow-navy-hover/30 transition-transform hover:-translate-y-0.5">
-    <span class="flex items-start justify-between gap-3"><span class="min-w-0"><span class="block text-sm font-semibold">Laporan terakhirmu</span>
-      <span class="block truncate text-sm text-muted">${r.kategori} di ${r.lokasi}</span></span><span class="kode shrink-0 text-xs text-muted">${r.kode}</span></span>
-    <span class="mt-5 grid grid-cols-3 gap-2">${langkah.map(([nama, ket], i) => html`<span>
-      <span class="block h-1.5 rounded-full ${i <= tahap ? '' : 'bg-line'}" ${i <= tahap ? raw(`style="background:${warna}"`) : ''}></span>
-      <span class="mt-2 block text-xs font-semibold ${i <= tahap ? 'text-ink' : 'text-muted'}">${nama}</span>
-      <span class="num block text-xs text-muted">${ket}</span></span>`)}</span></button>`;
-}
-
 function beranda(el) {
-  if (admin()) return berandaAdmin(el);
+  if (admin()) {
+    return muat(el, ['/stats', '/reports?status=Menunggu&per_page=100'], (stat, antre) => {
+      const jumlah = Object.fromEntries(stat.per_status.map((s) => [s.status, s.jumlah]));
+      const antrean = antre.data.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); // paling lama menunggu di atas
+      render(el, html`
+        <div class="mb-6"><h2 class="text-2xl font-bold">Halo, ${akun.nama}</h2>
+          <p class="mt-1 text-muted">${jumlah.Menunggu ? `${jumlah.Menunggu} laporan menunggu verifikasi. Mulai dari yang paling lama.` : 'Semua laporan sudah diverifikasi.'}</p></div>
+        <section class="panel" aria-labelledby="judul-antre">
+            <div class="flex items-center justify-between border-b border-line px-5 py-4">
+              <h3 id="judul-antre" class="font-bold">Perlu diverifikasi</h3>
+              <a href="#/laporan?status=Menunggu" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a>
+            </div>
+            ${antrean.length ? html`<ul class="divide-y divide-line">${antrean.slice(0, 7).map((r) => html`
+              <li data-buka="${r.id}" class="flex cursor-pointer items-center gap-4 px-5 py-3.5 hover:bg-canvas">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-wait-bg text-wait">${ikon('clock-3')}</span>
+                <div class="min-w-0 flex-1"><p class="truncate font-medium">${r.kategori} · ${r.lokasi}</p>
+                  <p class="truncate text-sm text-muted">${r.deskripsi}</p></div>
+                <div class="hidden text-right text-xs sm:block"><p class="num font-semibold text-wait">${sejak(r.created_at)}</p><p class="kode text-muted">${r.kode}</p></div>
+                <button type="button" class="btn-ghost btn-sm">Periksa</button></li>`)}</ul>`
+            : kosong('circle-check', 'Antrean kosong', 'Tidak ada laporan baru yang menunggu. Laporan baru akan muncul di sini.')}
+        </section>
+        <div class="mt-6 grid gap-6 lg:grid-cols-2">
+            <section class="panel p-5" aria-labelledby="judul-status">
+              <div class="flex items-baseline justify-between"><h3 id="judul-status" class="font-bold">Status semua laporan</h3><span class="num text-sm text-muted">${stat.total} total</span></div>
+              <div class="mt-4" id="donat-status"></div>
+            </section>
+            <section class="panel p-5" aria-labelledby="judul-kat">
+              <h3 id="judul-kat" class="font-bold">Sarana paling sering rusak</h3>
+              <div class="mt-4" id="batang-kat"></div>
+            </section>
+        </div>`);
+      donat($('#donat-status', el), stat.per_status.map((s) => ({ label: s.status, value: s.jumlah, color: WARNA_STATUS[s.status] })), { judul: 'Status laporan' });
+      batang($('#batang-kat', el), stat.per_kategori.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })));
+      pasangBukaDetail(el);
+    }, () => beranda(el));
+  }
   return muat(el, ['/reports?per_page=100', '/notifications'], (lap, notif) => {
-    const hitung = (s) => lap.data.filter((r) => r.status === s).length;
-    const terakhir = lap.data[0];
-    render(el, html`
-      <section class="relative overflow-hidden rounded-2xl bg-navy text-white">
-        <img src="img/logo.png" alt="" class="pointer-events-none absolute -bottom-24 -left-16 w-80 opacity-[.07] select-none">
-        <div class="relative grid grid-cols-[minmax(0,1fr)] gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-center">
-          <div><h2 class="text-2xl font-bold sm:text-3xl">Halo, ${akun.nama}</h2>
-            <p class="mt-2 max-w-xl text-white/75">${hitung('Menunggu') + hitung('Diproses')
-              ? `${hitung('Menunggu') + hitung('Diproses')} laporanmu masih berjalan. Kami kabari setiap kali statusnya berubah.`
-              : 'Lihat fasilitas yang rusak di sekolah? Kirim laporan dengan foto, sarpras akan menindaklanjutinya.'}</p>
-            <a href="#/lapor" class="btn mt-5 bg-white text-navy hover:bg-sky">${ikon('camera', 'icon-sm')}Buat laporan</a></div>
-          ${terakhir ? pelacak(terakhir) : ''}
+      const hitung = (s) => lap.data.filter((r) => r.status === s).length;
+      render(el, html`
+        <section class="flex flex-col gap-5 rounded-xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div><h2 class="text-2xl font-bold">Halo, ${akun.nama}</h2>
+            <p class="mt-1 text-white/75">Lihat fasilitas yang rusak? Kirim laporan dengan foto, kami kabari saat statusnya berubah.</p></div>
+          <a href="#/lapor" class="btn shrink-0 bg-white text-navy hover:bg-sky">${ikon('camera', 'icon-sm')}Buat laporan</a>
+        </section>
+        <div class="mt-6 grid grid-cols-3 gap-3">
+          ${STATUS.map((s) => html`<a href="#/laporan?status=${s}" class="panel lift flex items-center justify-between gap-2 p-4 sm:p-5">
+            <div><p class="text-sm text-muted">${s}</p><p class="num mt-1 text-2xl font-bold sm:text-3xl">${hitung(s)}</p></div><span class="hidden sm:block">${chipStatus(s)}</span></a>`)}
         </div>
-      </section>
-      <div class="mt-6" id="pita-saya"></div>
-      <div class="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section class="panel overflow-hidden" aria-labelledby="judul-lap">
-          <div class="panel-kepala"><h3 id="judul-lap" class="font-bold">Laporan terbaru saya</h3>
-            <a href="#/laporan" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a></div>
-          ${lap.data.length ? tabelLaporan(lap.data.slice(0, 5)) : kosong('clipboard-list', 'Belum ada laporan', 'Laporan yang kamu kirim akan muncul di sini beserta statusnya.', html`<a href="#/lapor" class="btn-primary mt-5">Buat laporan pertama</a>`)}
-        </section>
-        <section class="panel overflow-hidden" aria-labelledby="judul-notif">
-          <div class="panel-kepala"><h3 id="judul-notif" class="font-bold">Kabar terbaru</h3>
-            <a href="#/notifikasi" class="text-sm font-semibold text-blue hover:underline">Semua</a></div>
-          ${notif.data.length ? html`<ul class="divide-y divide-line">${notif.data.slice(0, 4).map((n) => {
-            const [ic, warna] = jenisNotif(n);
-            return html`<li class="flex gap-3 px-5 py-3.5 ${n.dibaca ? '' : 'bg-sky/50'}"><span class="grid h-8 w-8 shrink-0 place-items-center rounded-full ${warna}">${ikon(ic, 'icon-sm')}</span>
-              <div class="min-w-0"><p class="text-sm font-semibold">${n.judul}</p><p class="text-sm text-muted">${n.pesan}</p>
-              <p class="num mt-1 text-xs text-muted">${tanggalJam(n.created_at)}</p></div></li>`;
-          })}</ul>`
-          : kosong('bell', 'Belum ada kabar', 'Notifikasi muncul saat sarpras mengubah status laporanmu.')}
-        </section>
-      </div>`);
-    pita($('#pita-saya', el), STATUS.map((s) => ({ label: s, value: hitung(s) })));
+        <div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+          <section class="panel" aria-labelledby="judul-lap">
+            <div class="flex items-center justify-between border-b border-line px-5 py-4"><h3 id="judul-lap" class="font-bold">Laporan terbaru saya</h3>
+              <a href="#/laporan" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a></div>
+            ${lap.data.length ? tabelLaporan(lap.data.slice(0, 5)) : kosong('clipboard-list', 'Belum ada laporan', 'Laporan yang kamu kirim akan muncul di sini beserta statusnya.', html`<a href="#/lapor" class="btn-primary mt-5">Buat laporan pertama</a>`)}
+          </section>
+          <section class="panel" aria-labelledby="judul-notif">
+            <div class="flex items-center justify-between border-b border-line px-5 py-4"><h3 id="judul-notif" class="font-bold">Kabar terbaru</h3>
+              <a href="#/notifikasi" class="text-sm font-semibold text-blue hover:underline">Semua</a></div>
+            ${notif.data.length ? html`<ul class="divide-y divide-line">${notif.data.slice(0, 4).map((n) => html`
+              <li class="px-5 py-3.5 ${n.dibaca ? '' : 'bg-sky/60'}"><p class="text-sm font-semibold">${n.judul}</p><p class="text-sm text-muted">${n.pesan}</p>
+              <p class="num mt-1 text-xs text-muted">${tanggalJam(n.created_at)}</p></li>`)}</ul>`
+            : kosong('bell', 'Belum ada kabar', 'Notifikasi muncul saat sarpras mengubah status laporanmu.')}
+          </section>
+        </div>`);
     pasangBukaDetail(el);
   }, () => beranda(el));
 }
@@ -348,10 +332,25 @@ const dialogDetail = $('#detail');
 dialogDetail.addEventListener('click', (e) => e.target === dialogDetail && dialogDetail.close());
 
 async function bukaDetail(id) {
-  render(dialogDetail, html`<div class="p-6">${memuat(5)}</div>`);
+  const path = `/reports/${id}`;
+  const lama = cache.get(path);
+  if (lama) tampilDetail(lama.data);
+  else render(dialogDetail, html`<div class="p-6">${memuat(5)}</div>`);
   if (!dialogDetail.open) dialogDetail.showModal();
   try {
-    const { data: r } = await api.get(`/reports/${id}`);
+    const baru = await ambil(path);
+    // Perbarui hanya bila berubah dan admin tidak sedang mengisi form
+    const sedangIsi = dialogDetail.contains(document.activeElement) && document.activeElement.closest('form');
+    if (dialogDetail.open && (!lama || (JSON.stringify(baru) !== JSON.stringify(lama) && !sedangIsi))) tampilDetail(baru.data);
+  } catch (err) {
+    if (lama) return toast(`Detail belum diperbarui: ${err.message}`, 'error');
+    render(dialogDetail, html`<div class="p-6">${kosong('circle-alert', 'Laporan tidak dapat dibuka', err.message)}
+      <button type="button" class="btn-ghost mx-auto mt-2 flex" data-tutup>Tutup</button></div>`);
+    $('[data-tutup]', dialogDetail).onclick = () => dialogDetail.close();
+  }
+}
+
+function tampilDetail(r) {
     render(dialogDetail, html`
       <div class="flex h-full flex-col">
         <header class="flex items-start gap-3 border-b border-line px-6 py-4">
@@ -424,11 +423,6 @@ async function bukaDetail(id) {
         }
       };
     }
-  } catch (err) {
-    render(dialogDetail, html`<div class="p-6">${kosong('circle-alert', 'Laporan tidak dapat dibuka', err.message)}
-      <button type="button" class="btn-ghost mx-auto mt-2 flex" data-tutup>Tutup</button></div>`);
-    $('[data-tutup]', dialogDetail).onclick = () => dialogDetail.close();
-  }
 }
 
 const lightbox = $('#lightbox');
@@ -443,7 +437,7 @@ function lapor(el) {
   if (admin()) return (location.hash = '#/laporan');
   render(el, html`
     ${kepala('Laporkan kerusakan', 'Isi sejelas mungkin dan sertakan foto, supaya sarpras bisa langsung tahu apa yang perlu diperbaiki.')}
-    <form id="form-lapor" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start" novalidate>
+    <form id="form-lapor" class="grid grid-cols-[minmax(0,1fr)] gap-6" novalidate>
       <section class="panel grid content-start gap-5 p-6">
         <div class="grid gap-5 sm:grid-cols-2">
           <div class="field"><label class="label" for="l-kat">Sarana yang rusak</label>
@@ -456,10 +450,7 @@ function lapor(el) {
         <div class="field"><label class="label" for="l-desk">Deskripsi kerusakan</label>
           <textarea id="l-desk" name="deskripsi" rows="5" maxlength="500" class="input" required placeholder="Apa yang rusak, sejak kapan, dan seberapa mengganggu?"></textarea>
           <span class="hint num" id="hitung">0 / 500 karakter</span></div>
-        <p class="error-text" data-error role="alert"></p>
-        <button type="submit" class="btn-primary justify-self-start">${ikon('send', 'icon-sm')}Kirim laporan</button>
       </section>
-      <div class="grid content-start gap-6 lg:sticky lg:top-24">
         <section class="panel p-6">
           <h3 class="font-bold">Foto kerusakan</h3><p class="mt-1 text-sm text-muted">Wajib. JPG, PNG, atau WEBP, maksimal 5 MB. Foto dari dekat dan dari jauh sama-sama membantu.</p>
           <label for="l-foto" id="area-foto" class="mt-4 grid min-h-48 cursor-pointer place-items-center rounded-lg border-2 border-dashed border-line-strong bg-canvas p-4 text-center text-sm text-muted transition-colors hover:border-blue">
@@ -472,7 +463,10 @@ function lapor(el) {
           <p class="mt-1 text-sm text-muted">Seperti ini laporanmu tampil di antrean sarpras.</p>
           <div id="pratinjau" class="mt-4" aria-live="polite"></div>
         </section>
-      </div>
+        <div class="grid gap-3">
+          <p class="error-text" data-error role="alert"></p>
+          <button type="submit" class="btn-primary justify-self-start">${ikon('send', 'icon-sm')}Kirim laporan</button>
+        </div>
     </form>`);
   const form = $('#form-lapor', el);
   const error = $('[data-error]', form);
@@ -615,7 +609,7 @@ function notifikasi(el) {
       } catch (err) { toast(err.message, 'error'); }
     };
     el.querySelectorAll('[data-notif]').forEach((b) => (b.onclick = async () => {
-      api.post(`/notifications/${b.dataset.notif}/read`).then(() => { cache.delete('/notifications'); segarkanLencana(); }).catch(() => {});
+      api.post(`/notifications/${b.dataset.notif}/read`).then(() => { cache.delete('/notifications'); simpanCache(); segarkanLencana(); }).catch(() => {});
       b.classList.remove('bg-sky/50');
       b.querySelector('.titik-baru')?.remove();
       if (b.dataset.laporan) bukaDetail(+b.dataset.laporan);
@@ -653,13 +647,20 @@ function profil(el) {
           <button type="submit" class="btn-primary justify-self-start">Simpan perubahan</button>
         </form>
         <form id="form-sandi" class="panel grid gap-5 p-6" novalidate>
-          <div><h3 class="text-lg font-bold">Ganti kata sandi</h3><p class="text-sm text-muted">Minimal 8 karakter. Kamu tetap masuk di perangkat ini setelah menggantinya.</p></div>
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div><h3 class="text-lg font-bold">Kata sandi</h3><p class="text-sm text-muted">Ganti kata sandi secara berkala supaya akunmu tetap aman.</p></div>
+            <button type="button" id="buka-sandi" class="btn-ghost" aria-expanded="false" aria-controls="isian-sandi">${ikon('key-round', 'icon-sm')}Ganti kata sandi</button>
+          </div>
+          <div id="isian-sandi" class="grid gap-5 border-t border-line pt-5" hidden>
+          <p class="text-sm text-muted">Minimal 8 karakter. Kamu tetap masuk di perangkat ini setelah menggantinya.</p>
           <div class="grid gap-5 sm:grid-cols-3">
             <div class="field"><label class="label" for="s-lama">Kata sandi lama</label><input id="s-lama" name="password_lama" type="password" class="input" autocomplete="current-password"></div>
             <div class="field"><label class="label" for="s-baru">Kata sandi baru</label><input id="s-baru" name="password" type="password" class="input" autocomplete="new-password"></div>
             <div class="field"><label class="label" for="s-ulang">Ulangi kata sandi baru</label><input id="s-ulang" name="password_confirmation" type="password" class="input" autocomplete="new-password"></div>
           </div>
-          <button type="submit" class="btn-ghost justify-self-start">Ganti kata sandi</button>
+          <div class="flex gap-2"><button type="submit" class="btn-primary">Simpan kata sandi</button>
+            <button type="button" id="batal-sandi" class="btn-ghost">Batal</button></div>
+          </div>
         </form>
       </div>
     </div>`);
@@ -704,10 +705,19 @@ function profil(el) {
   const fp = $('#form-profil', el);
   fp.onsubmit = kirimForm(fp, () => ({ nama: fp.nama.value.trim(), email: fp.email.value.trim(), nis_nip: fp.nis_nip.value.trim() || null }), 'Profil berhasil disimpan.', () => profil(el));
   const fs = $('#form-sandi', el);
+  const bukaSandi = (buka) => {
+    $('#isian-sandi', fs).hidden = !buka;
+    $('#buka-sandi', fs).hidden = buka;
+    $('#buka-sandi', fs).setAttribute('aria-expanded', buka);
+    if (buka) fs.password_lama.focus(); else fs.reset();
+  };
+  $('#buka-sandi', fs).onclick = () => bukaSandi(true);
+  $('#batal-sandi', fs).onclick = () => bukaSandi(false);
   fs.onsubmit = (e) => {
+    if (!fs.password_lama.value) { e.preventDefault(); return toast('Masukkan kata sandi lama.', 'error'); }
     if (fs.password.value.length < 8) { e.preventDefault(); return toast('Kata sandi baru minimal 8 karakter.', 'error'); }
     if (fs.password.value !== fs.password_confirmation.value) { e.preventDefault(); return toast('Ulangi kata sandi baru belum sama.', 'error'); }
-    return kirimForm(fs, () => Object.fromEntries(new FormData(fs)), 'Kata sandi berhasil diganti.', () => fs.reset())(e);
+    return kirimForm(fs, () => Object.fromEntries(new FormData(fs)), 'Kata sandi berhasil diganti.', () => bukaSandi(false))(e);
   };
   $('#p-foto', el).onchange = async (e) => {
     const file = e.target.files[0];
@@ -755,7 +765,7 @@ if (akun) {
   kerangka();
   $('#hari-ini').textContent = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   addEventListener('hashchange', () => { rute(); halaman.focus({ preventScroll: true }); });
-  Promise.resolve(rute()).finally(() => setTimeout(prefetch, 300));
+  Promise.resolve(rute()).finally(prefetch);
   tampilkanFlash();
   segarkanLencana();
   // Data akun terbaru dari server (mis. peran diubah admin)
