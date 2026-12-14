@@ -160,6 +160,30 @@ export function batang(wadah, data, { satuan = 'laporan', warna = '#2F80C0' } = 
   pasangTooltip(wadah, data, total, satuan);
 }
 
+/**
+ * Pita status: angka Menunggu/Diproses/Selesai (Menunggu ditonjolkan karena butuh tindakan)
+ * dan satu batang proporsi di bawahnya. data = [{label, value}] urut sesuai STATUS.
+ */
+export function pita(wadah, data, { tautan = true } = {}) {
+  const total = data.reduce((a, d) => a + d.value, 0);
+  const persen = (v) => (total ? Math.round((v * 100) / total) : 0);
+  const sel = (d, i) => {
+    const isi = html`<span class="flex items-center gap-2 text-sm font-medium ${i === 0 ? 'text-wait' : 'text-muted'}">
+        <span class="h-2.5 w-2.5 rounded-full" style="background:${WARNA_STATUS[d.label]}"></span>${d.label}</span>
+      <span class="flex items-baseline gap-2"><span class="num text-3xl font-bold tracking-tight text-ink">${d.value}</span>
+        <span class="num text-sm text-muted">${persen(d.value)}%</span></span>`;
+    return tautan
+      ? html`<a href="#/laporan?status=${d.label}" class="pita-sel" ${i === 0 ? raw('data-utama') : ''}>${isi}</a>`
+      : html`<div class="pita-sel" ${i === 0 ? raw('data-utama') : ''}>${isi}</div>`;
+  };
+  render(wadah, html`<div class="pita">
+    <div class="grid grid-cols-3 divide-x divide-line">${data.map(sel)}</div>
+    <div class="pita-batang" role="img" aria-label="Proporsi status dari ${total} laporan">${data.map((d, i) => d.value
+      ? html`<span data-i="${i}" class="chart-seg" tabindex="0" style="width:${(d.value * 100) / total}%;background:${WARNA_STATUS[d.label]}"></span>` : '')}</div>
+  </div>`);
+  pasangTooltip(wadah, data, total, 'laporan');
+}
+
 export const WARNA_STATUS = { Menunggu: '#F2994A', Diproses: '#2F80C0', Selesai: '#27AE60' };
 export const WARNA_KATEGORI = ['#123B5D', '#2F80C0', '#7DB9E8', '#27AE60', '#F2994A', '#F2C94C', '#9AAFC4', '#C2410C'];
 

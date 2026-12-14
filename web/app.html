@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/simsar.css">
 </head>
 <body class="min-h-dvh">
@@ -15,14 +15,16 @@
 
   <!-- Sidebar tetap di desktop, laci geser di layar kecil -->
   <div id="latar-nav" class="fixed inset-0 z-40 bg-ink/40 lg:hidden" hidden></div>
-  <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-navy px-4 py-5 text-white transition-transform lg:translate-x-0" aria-label="Navigasi utama">
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col overflow-hidden bg-navy px-4 py-5 text-white transition-transform lg:translate-x-0" aria-label="Navigasi utama">
     <a href="index.html" class="flex items-center gap-2.5 px-2 text-lg font-bold">
       <img src="img/logo.png" alt="" width="40" height="40" class="h-10 w-10 shrink-0">
       SIMSAR
     </a>
     <p id="peran" class="mt-1 px-2 text-xs text-white/60"></p>
     <nav class="mt-8 grid gap-1" id="menu"></nav>
-    <div class="mt-auto border-t border-white/15 pt-4">
+    <!-- Lambang sekolah samar di dasar sidebar -->
+    <img src="img/logo.png" alt="" class="pointer-events-none absolute -right-16 bottom-16 w-64 opacity-[.07] select-none">
+    <div class="relative mt-auto border-t border-white/15 pt-4">
       <button id="keluar" type="button" class="nav-link w-full cursor-pointer"><i data-lucide="log-out" class="icon" aria-hidden="true"></i>Keluar</button>
     </div>
   </aside>
@@ -30,7 +32,8 @@
   <div class="lg:pl-64">
     <header class="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
       <button id="buka-nav" type="button" class="btn-ghost btn-sm lg:hidden" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" class="icon-sm"></i></button>
-      <h1 id="judul" class="truncate text-lg font-bold"></h1>
+      <h1 id="judul" class="truncate text-lg font-bold lg:sr-only"></h1>
+      <p id="hari-ini" class="num hidden text-sm text-muted lg:block"></p>
       <div class="ml-auto flex items-center gap-2">
         <a href="#/notifikasi" class="relative grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-canvas hover:text-ink" aria-label="Notifikasi">
           <i data-lucide="bell" class="icon"></i>

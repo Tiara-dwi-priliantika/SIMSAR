@@ -2,7 +2,7 @@ import { api, sesi, wajibMasuk } from './api.js';
 import { KATEGORI, LOKASI, STATUS } from './config.js';
 import {
   WARNA_KATEGORI, WARNA_STATUS, batang, chipStatus, donat, flash, html, ikon, inisial, jalurStatus,
-  konfirmasi, raw, render, sejak, tampilkanFlash, tanggal, tanggalJam, toast,
+  konfirmasi, pita, raw, render, sejak, tampilkanFlash, tanggal, tanggalJam, toast,
 } from './ui.js';
 
 let akun = wajibMasuk();
@@ -141,11 +141,17 @@ function muatFoto(root = document) {
   });
 }
 
+/* ---------- Bagian umum halaman ---------- */
+const kepala = (judul, teks, aksi = '') => html`<div class="kepala"><div><h2>${judul}</h2>${teks ? html`<p>${teks}</p>` : ''}</div>
+  ${aksi ? html`<div class="flex shrink-0 flex-wrap gap-2">${aksi}</div>` : ''}</div>`;
+const nomorInduk = (nis) => (String(nis || '').length >= 16 ? 'NIP' : 'NIS');
+const hariMenunggu = (iso) => Math.floor((Date.now() - new Date(iso)) / 864e5);
+
 /* ---------- Daftar laporan (dipakai beranda & halaman laporan) ---------- */
-const barisLaporan = (r) => html`<tr data-buka="${r.id}">
-  <td><button type="button" class="num whitespace-nowrap font-semibold text-navy hover:underline" data-buka="${r.id}">${r.kode}</button></td>
+const barisLaporan = (r) => html`<tr data-buka="${r.id}" data-status="${r.status}">
+  <td><button type="button" class="kode whitespace-nowrap text-navy hover:underline" data-buka="${r.id}">${r.kode}</button></td>
   <td><span class="block font-medium">${r.kategori}</span><span class="text-xs text-muted">${r.lokasi}</span></td>
-  ${admin() ? html`<td class="hidden md:table-cell"><span class="block">${r.pelapor?.nama}</span><span class="text-xs text-muted">${jenisPelapor(r.pelapor?.nis_nip)} · <span class="num">${r.pelapor?.nis_nip}</span></span></td>` : ''}
+  ${admin() ? html`<td class="hidden md:table-cell"><span class="block">${r.pelapor?.nama}</span><span class="text-xs text-muted">${jenisPelapor(r.pelapor?.nis_nip)} <span class="kode text-xs">${r.pelapor?.nis_nip}</span></span></td>` : ''}
   <td class="num hidden whitespace-nowrap text-muted sm:table-cell">${tanggal(r.created_at)}</td>
   <td class="w-40"><div class="grid gap-1.5">${chipStatus(r.status)}${jalurStatus(r.status)}</div></td></tr>`;
 
@@ -156,77 +162,116 @@ const tabelLaporan = (data) => html`<div class="overflow-x-auto"><table class="t
   <tbody>${data.map(barisLaporan)}</tbody></table></div>`;
 
 function pasangBukaDetail(root) {
-  root.querySelectorAll('tr[data-buka], li[data-buka]').forEach((el) => el.addEventListener('click', (e) => {
+  root.querySelectorAll('[data-buka]').forEach((el) => el.addEventListener('click', (e) => {
     e.stopPropagation();
     bukaDetail(+el.dataset.buka);
   }));
 }
 
 /* ---------- Halaman: Beranda ---------- */
-function beranda(el) {
-  if (admin()) {
-    return muat(el, ['/stats', '/reports?status=Menunggu&per_page=100'], (stat, antre) => {
-      const jumlah = Object.fromEntries(stat.per_status.map((s) => [s.status, s.jumlah]));
-      const antrean = antre.data.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); // paling lama menunggu di atas
-      render(el, html`
-        <div class="mb-6"><h2 class="text-2xl font-bold">Halo, ${akun.nama}</h2>
-          <p class="mt-1 text-muted">${jumlah.Menunggu ? `${jumlah.Menunggu} laporan menunggu verifikasi. Mulai dari yang paling lama.` : 'Semua laporan sudah diverifikasi.'}</p></div>
-        <section class="panel" aria-labelledby="judul-antre">
-            <div class="flex items-center justify-between border-b border-line px-5 py-4">
-              <h3 id="judul-antre" class="font-bold">Perlu diverifikasi</h3>
-              <a href="#/laporan?status=Menunggu" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a>
-            </div>
-            ${antrean.length ? html`<ul class="divide-y divide-line">${antrean.slice(0, 7).map((r) => html`
-              <li data-buka="${r.id}" class="flex cursor-pointer items-center gap-4 px-5 py-3.5 hover:bg-canvas">
-                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-wait-bg text-wait">${ikon('clock-3')}</span>
-                <div class="min-w-0 flex-1"><p class="truncate font-medium">${r.kategori} · ${r.lokasi}</p>
-                  <p class="truncate text-sm text-muted">${r.deskripsi}</p></div>
-                <div class="hidden text-right text-xs sm:block"><p class="num font-semibold text-wait">${sejak(r.created_at)}</p><p class="num text-muted">${r.kode}</p></div>
-                <button type="button" class="btn-ghost btn-sm">Periksa</button></li>`)}</ul>`
-            : kosong('circle-check', 'Antrean kosong', 'Tidak ada laporan baru yang menunggu. Laporan baru akan muncul di sini.')}
-        </section>
-        <div class="mt-6 grid gap-6 lg:grid-cols-2">
-            <section class="panel p-5" aria-labelledby="judul-status">
-              <div class="flex items-baseline justify-between"><h3 id="judul-status" class="font-bold">Status semua laporan</h3><span class="num text-sm text-muted">${stat.total} total</span></div>
-              <div class="mt-4" id="donat-status"></div>
-            </section>
-            <section class="panel p-5" aria-labelledby="judul-kat">
-              <h3 id="judul-kat" class="font-bold">Sarana paling sering rusak</h3>
-              <div class="mt-4" id="batang-kat"></div>
-            </section>
-        </div>`);
-      donat($('#donat-status', el), stat.per_status.map((s) => ({ label: s.status, value: s.jumlah, color: WARNA_STATUS[s.status] })), { judul: 'Status laporan' });
-      batang($('#batang-kat', el), stat.per_kategori.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })));
-      pasangBukaDetail(el);
-    }, () => beranda(el));
-  }
-  return muat(el, ['/reports?per_page=100', '/notifications'], (lap, notif) => {
-      const hitung = (s) => lap.data.filter((r) => r.status === s).length;
-      render(el, html`
-        <section class="flex flex-col gap-5 rounded-xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div><h2 class="text-2xl font-bold">Halo, ${akun.nama}</h2>
-            <p class="mt-1 text-white/75">Lihat fasilitas yang rusak? Kirim laporan dengan foto, kami kabari saat statusnya berubah.</p></div>
-          <a href="#/lapor" class="btn shrink-0 bg-white text-navy hover:bg-sky">${ikon('camera', 'icon-sm')}Buat laporan</a>
-        </section>
-        <div class="mt-6 grid grid-cols-3 gap-3">
-          ${STATUS.map((s) => html`<a href="#/laporan?status=${s}" class="panel lift flex items-center justify-between gap-2 p-4 sm:p-5">
-            <div><p class="text-sm text-muted">${s}</p><p class="num mt-1 text-2xl font-bold sm:text-3xl">${hitung(s)}</p></div><span class="hidden sm:block">${chipStatus(s)}</span></a>`)}
+function berandaAdmin(el) {
+  return muat(el, ['/stats', '/reports?status=Menunggu&per_page=100'], (stat, antre) => {
+    const jumlah = Object.fromEntries(stat.per_status.map((s) => [s.status, s.jumlah]));
+    const antrean = antre.data.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); // paling lama menunggu di atas
+    render(el, html`
+      ${kepala(`Halo, ${akun.nama}`, antrean.length
+        ? `${jumlah.Menunggu} laporan menunggu verifikasi. Yang paling lama masuk ${sejak(antrean[0].created_at)}, mulai dari sana.`
+        : 'Semua laporan sudah diverifikasi. Laporan baru dari siswa dan guru akan muncul di antrean.',
+        html`<a href="#/laporan" class="btn-ghost">${ikon('clipboard-list', 'icon-sm')}Semua laporan</a>`)}
+      <section class="panel overflow-hidden" aria-labelledby="judul-antre">
+        <div class="panel-kepala bg-wait-bg/60">
+          <h3 id="judul-antre" class="flex items-center gap-2.5 font-bold"><span class="text-wait">${ikon('inbox')}</span>Perlu diverifikasi
+            <span class="num rounded-full bg-wait-dot px-2 text-xs font-bold text-navy">${jumlah.Menunggu || 0}</span></h3>
+          <a href="#/laporan?status=Menunggu" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a>
         </div>
-        <div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-          <section class="panel" aria-labelledby="judul-lap">
-            <div class="flex items-center justify-between border-b border-line px-5 py-4"><h3 id="judul-lap" class="font-bold">Laporan terbaru saya</h3>
-              <a href="#/laporan" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a></div>
-            ${lap.data.length ? tabelLaporan(lap.data.slice(0, 5)) : kosong('clipboard-list', 'Belum ada laporan', 'Laporan yang kamu kirim akan muncul di sini beserta statusnya.', html`<a href="#/lapor" class="btn-primary mt-5">Buat laporan pertama</a>`)}
-          </section>
-          <section class="panel" aria-labelledby="judul-notif">
-            <div class="flex items-center justify-between border-b border-line px-5 py-4"><h3 id="judul-notif" class="font-bold">Kabar terbaru</h3>
-              <a href="#/notifikasi" class="text-sm font-semibold text-blue hover:underline">Semua</a></div>
-            ${notif.data.length ? html`<ul class="divide-y divide-line">${notif.data.slice(0, 4).map((n) => html`
-              <li class="px-5 py-3.5 ${n.dibaca ? '' : 'bg-sky/60'}"><p class="text-sm font-semibold">${n.judul}</p><p class="text-sm text-muted">${n.pesan}</p>
-              <p class="num mt-1 text-xs text-muted">${tanggalJam(n.created_at)}</p></li>`)}</ul>`
-            : kosong('bell', 'Belum ada kabar', 'Notifikasi muncul saat sarpras mengubah status laporanmu.')}
-          </section>
-        </div>`);
+        ${antrean.length ? html`<ul class="divide-y divide-line">${antrean.slice(0, 7).map((r) => {
+          const lama = hariMenunggu(r.created_at) >= 7;
+          return html`<li data-buka="${r.id}" class="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-canvas">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg ${lama ? 'bg-danger-bg text-danger' : 'bg-wait-bg text-wait'}">${ikon(lama ? 'alarm-clock' : 'clock-3')}</span>
+            <div class="min-w-0 flex-1"><p class="truncate font-semibold">${r.kategori} <span class="font-normal text-muted">di</span> ${r.lokasi}</p>
+              <p class="truncate text-sm text-muted">${r.deskripsi}</p></div>
+            <div class="hidden w-44 shrink-0 text-sm lg:block"><p class="truncate">${r.pelapor?.nama}</p><p class="text-xs text-muted">${jenisPelapor(r.pelapor?.nis_nip)}</p></div>
+            <div class="hidden w-28 shrink-0 text-right sm:block"><p class="num text-sm font-semibold ${lama ? 'text-danger' : 'text-wait'}">${sejak(r.created_at)}</p><p class="kode text-xs text-muted">${r.kode}</p></div>
+            <button type="button" class="btn-ghost btn-sm">Periksa</button></li>`;
+        })}</ul>${antrean.length > 7 ? html`<a href="#/laporan?status=Menunggu" class="block border-t border-line px-5 py-3 text-sm font-semibold text-blue hover:bg-canvas">${antrean.length - 7} laporan lain menunggu</a>` : ''}`
+        : kosong('circle-check', 'Antrean kosong', 'Tidak ada laporan baru yang menunggu. Laporan baru akan muncul di sini.')}
+      </section>
+      <section class="mt-6" aria-labelledby="judul-status">
+        <div class="mb-3 flex items-baseline justify-between"><h3 id="judul-status" class="font-bold">Status semua laporan</h3><span class="num text-sm text-muted">${stat.total} laporan</span></div>
+        <div id="pita-status"></div>
+      </section>
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section class="panel p-5" aria-labelledby="judul-kat">
+          <div class="flex items-baseline justify-between"><h3 id="judul-kat" class="font-bold">Sarana paling sering rusak</h3><a href="#/statistik" class="text-sm font-semibold text-blue hover:underline">Statistik</a></div>
+          <div class="mt-4" id="batang-kat"></div>
+        </section>
+        <section class="panel p-5" aria-labelledby="judul-lok">
+          <h3 id="judul-lok" class="font-bold">Lokasi paling sering melapor</h3>
+          <div class="mt-4" id="batang-lok"></div>
+        </section>
+      </div>`);
+    pita($('#pita-status', el), stat.per_status.map((s) => ({ label: s.status, value: s.jumlah })));
+    batang($('#batang-kat', el), stat.per_kategori.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })));
+    batang($('#batang-lok', el), stat.per_lokasi.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })), { warna: '#123B5D' });
+    pasangBukaDetail(el);
+  }, () => berandaAdmin(el));
+}
+
+// Kartu pelacak laporan terakhir: tiga langkah seperti jalur status di tabel
+function pelacak(r) {
+  const tahap = STATUS.indexOf(r.status);
+  const warna = WARNA_STATUS[r.status];
+  const langkah = [
+    ['Dikirim', tanggal(r.created_at)],
+    ['Ditangani', tahap >= 1 ? 'Oleh sarpras' : 'Menunggu verifikasi'],
+    ['Selesai', r.tanggal_penyelesaian ? tanggal(r.tanggal_penyelesaian) : 'Belum'],
+  ];
+  return html`<button type="button" data-buka="${r.id}" class="block w-full rounded-xl bg-surface p-5 text-left text-ink shadow-lg shadow-navy-hover/30 transition-transform hover:-translate-y-0.5">
+    <span class="flex items-start justify-between gap-3"><span class="min-w-0"><span class="block text-sm font-semibold">Laporan terakhirmu</span>
+      <span class="block truncate text-sm text-muted">${r.kategori} di ${r.lokasi}</span></span><span class="kode shrink-0 text-xs text-muted">${r.kode}</span></span>
+    <span class="mt-5 grid grid-cols-3 gap-2">${langkah.map(([nama, ket], i) => html`<span>
+      <span class="block h-1.5 rounded-full ${i <= tahap ? '' : 'bg-line'}" ${i <= tahap ? raw(`style="background:${warna}"`) : ''}></span>
+      <span class="mt-2 block text-xs font-semibold ${i <= tahap ? 'text-ink' : 'text-muted'}">${nama}</span>
+      <span class="num block text-xs text-muted">${ket}</span></span>`)}</span></button>`;
+}
+
+function beranda(el) {
+  if (admin()) return berandaAdmin(el);
+  return muat(el, ['/reports?per_page=100', '/notifications'], (lap, notif) => {
+    const hitung = (s) => lap.data.filter((r) => r.status === s).length;
+    const terakhir = lap.data[0];
+    render(el, html`
+      <section class="relative overflow-hidden rounded-2xl bg-navy text-white">
+        <img src="img/logo.png" alt="" class="pointer-events-none absolute -bottom-24 -left-16 w-80 opacity-[.07] select-none">
+        <div class="relative grid grid-cols-[minmax(0,1fr)] gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:items-center">
+          <div><h2 class="text-2xl font-bold sm:text-3xl">Halo, ${akun.nama}</h2>
+            <p class="mt-2 max-w-xl text-white/75">${hitung('Menunggu') + hitung('Diproses')
+              ? `${hitung('Menunggu') + hitung('Diproses')} laporanmu masih berjalan. Kami kabari setiap kali statusnya berubah.`
+              : 'Lihat fasilitas yang rusak di sekolah? Kirim laporan dengan foto, sarpras akan menindaklanjutinya.'}</p>
+            <a href="#/lapor" class="btn mt-5 bg-white text-navy hover:bg-sky">${ikon('camera', 'icon-sm')}Buat laporan</a></div>
+          ${terakhir ? pelacak(terakhir) : ''}
+        </div>
+      </section>
+      <div class="mt-6" id="pita-saya"></div>
+      <div class="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section class="panel overflow-hidden" aria-labelledby="judul-lap">
+          <div class="panel-kepala"><h3 id="judul-lap" class="font-bold">Laporan terbaru saya</h3>
+            <a href="#/laporan" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a></div>
+          ${lap.data.length ? tabelLaporan(lap.data.slice(0, 5)) : kosong('clipboard-list', 'Belum ada laporan', 'Laporan yang kamu kirim akan muncul di sini beserta statusnya.', html`<a href="#/lapor" class="btn-primary mt-5">Buat laporan pertama</a>`)}
+        </section>
+        <section class="panel overflow-hidden" aria-labelledby="judul-notif">
+          <div class="panel-kepala"><h3 id="judul-notif" class="font-bold">Kabar terbaru</h3>
+            <a href="#/notifikasi" class="text-sm font-semibold text-blue hover:underline">Semua</a></div>
+          ${notif.data.length ? html`<ul class="divide-y divide-line">${notif.data.slice(0, 4).map((n) => {
+            const [ic, warna] = jenisNotif(n);
+            return html`<li class="flex gap-3 px-5 py-3.5 ${n.dibaca ? '' : 'bg-sky/50'}"><span class="grid h-8 w-8 shrink-0 place-items-center rounded-full ${warna}">${ikon(ic, 'icon-sm')}</span>
+              <div class="min-w-0"><p class="text-sm font-semibold">${n.judul}</p><p class="text-sm text-muted">${n.pesan}</p>
+              <p class="num mt-1 text-xs text-muted">${tanggalJam(n.created_at)}</p></div></li>`;
+          })}</ul>`
+          : kosong('bell', 'Belum ada kabar', 'Notifikasi muncul saat sarpras mengubah status laporanmu.')}
+        </section>
+      </div>`);
+    pita($('#pita-saya', el), STATUS.map((s) => ({ label: s, value: hitung(s) })));
     pasangBukaDetail(el);
   }, () => beranda(el));
 }
@@ -235,20 +280,20 @@ function beranda(el) {
 function laporan(el, query) {
   const f = { status: query.get('status') || '', q: query.get('q') || '', page: +query.get('page') || 1 };
   render(el, html`
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    ${admin()
+      ? kepala('Kelola laporan', 'Cari, saring, lalu buka laporan untuk memverifikasi dan memperbarui statusnya.', html`<button id="ekspor" type="button" class="btn-ghost">${ikon('download', 'icon-sm')}Ekspor CSV</button>`)
+      : kepala('Laporan saya', 'Semua laporan yang pernah kamu kirim. Buka salah satu untuk melihat riwayat dan keterangan sarpras.', html`<a href="#/lapor" class="btn-primary">${ikon('camera', 'icon-sm')}Buat laporan</a>`)}
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div class="seg overflow-x-auto" role="group" aria-label="Filter status">
         ${['', ...STATUS].map((s) => html`<button type="button" data-status="${s}" aria-pressed="${f.status === s}">${s || 'Semua'}</button>`)}
       </div>
-      <div class="flex gap-2">
-        <form id="cari" class="relative flex-1 lg:w-72" role="search">
-          <label for="q" class="sr-only">Cari laporan</label>
-          <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted">${ikon('search', 'icon-sm')}</span>
-          <input id="q" name="q" class="input pl-9" placeholder="Cari lokasi, kategori, deskripsi" value="${f.q}">
-        </form>
-        ${admin() ? html`<button id="ekspor" type="button" class="btn-ghost">${ikon('download', 'icon-sm')}<span class="hidden sm:inline">Ekspor CSV</span></button>` : ''}
-      </div>
+      <form id="cari" class="relative lg:w-80" role="search">
+        <label for="q" class="sr-only">Cari laporan</label>
+        <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted">${ikon('search', 'icon-sm')}</span>
+        <input id="q" name="q" type="search" class="input pl-9" placeholder="Cari lokasi, kategori, deskripsi" value="${f.q}">
+      </form>
     </div>
-    <section class="panel mt-5" id="hasil" aria-live="polite"></section>`);
+    <section class="panel mt-4 overflow-hidden" id="hasil" aria-live="polite"></section>`);
 
   const ubah = (baru) => {
     const p = new URLSearchParams({ ...f, ...baru });
@@ -273,8 +318,8 @@ function laporan(el, query) {
     }
     const { current_page: hal, last_page: akhir, total } = res.meta;
     render(hasil, html`${tabelLaporan(res.data)}
-      <div class="flex items-center justify-between gap-3 px-4 py-3 text-sm text-muted">
-        <p class="num">${total} laporan · halaman ${hal} dari ${akhir}</p>
+      <div class="flex items-center justify-between gap-3 bg-canvas/60 px-4 py-3 text-sm text-muted">
+        <p class="num">${total} laporan, halaman ${hal} dari ${akhir}</p>
         <div class="flex gap-2">
           <button type="button" class="btn-ghost btn-sm" data-hal="${hal - 1}" ${hal <= 1 ? raw('disabled') : ''}>${ikon('chevron-left', 'icon-sm')}Sebelumnya</button>
           <button type="button" class="btn-ghost btn-sm" data-hal="${hal + 1}" ${hal >= akhir ? raw('disabled') : ''}>Berikutnya${ikon('chevron-right', 'icon-sm')}</button>
@@ -397,9 +442,9 @@ function bukaLightbox(img) {
 function lapor(el) {
   if (admin()) return (location.hash = '#/laporan');
   render(el, html`
-    <form id="form-lapor" class="grid gap-6 lg:grid-cols-[1.3fr_1fr]" novalidate>
+    ${kepala('Laporkan kerusakan', 'Isi sejelas mungkin dan sertakan foto, supaya sarpras bisa langsung tahu apa yang perlu diperbaiki.')}
+    <form id="form-lapor" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start" novalidate>
       <section class="panel grid content-start gap-5 p-6">
-        <div><h2 class="text-xl font-bold">Laporkan kerusakan</h2><p class="mt-1 text-sm text-muted">Isi data sejelas mungkin supaya sarpras bisa langsung menangani.</p></div>
         <div class="grid gap-5 sm:grid-cols-2">
           <div class="field"><label class="label" for="l-kat">Sarana yang rusak</label>
             <select id="l-kat" name="kategori" class="input" required><option value="">Pilih kategori</option>${KATEGORI.map((k) => html`<option>${k}</option>`)}</select></div>
@@ -414,18 +459,35 @@ function lapor(el) {
         <p class="error-text" data-error role="alert"></p>
         <button type="submit" class="btn-primary justify-self-start">${ikon('send', 'icon-sm')}Kirim laporan</button>
       </section>
-      <section class="panel content-start p-6">
-        <h3 class="font-bold">Foto kerusakan</h3><p class="mt-1 text-sm text-muted">Wajib. JPG, PNG, atau WEBP, maksimal 5 MB.</p>
-        <label for="l-foto" id="area-foto" class="mt-4 grid min-h-56 cursor-pointer place-items-center rounded-lg border-2 border-dashed border-line-strong bg-canvas p-4 text-center text-sm text-muted hover:border-blue">
-          <span class="grid justify-items-center gap-2">${ikon('image-plus')}<span><span class="font-semibold text-blue">Pilih foto</span> dari perangkat</span></span>
-        </label>
-        <input id="l-foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
-      </section>
+      <div class="grid content-start gap-6 lg:sticky lg:top-24">
+        <section class="panel p-6">
+          <h3 class="font-bold">Foto kerusakan</h3><p class="mt-1 text-sm text-muted">Wajib. JPG, PNG, atau WEBP, maksimal 5 MB. Foto dari dekat dan dari jauh sama-sama membantu.</p>
+          <label for="l-foto" id="area-foto" class="mt-4 grid min-h-48 cursor-pointer place-items-center rounded-lg border-2 border-dashed border-line-strong bg-canvas p-4 text-center text-sm text-muted transition-colors hover:border-blue">
+            <span class="grid justify-items-center gap-2">${ikon('image-plus')}<span><span class="font-semibold text-blue">Pilih foto</span> dari perangkat</span></span>
+          </label>
+          <input id="l-foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
+        </section>
+        <section class="panel p-6" aria-labelledby="judul-pratinjau">
+          <h3 id="judul-pratinjau" class="font-bold">Pratinjau laporan</h3>
+          <p class="mt-1 text-sm text-muted">Seperti ini laporanmu tampil di antrean sarpras.</p>
+          <div id="pratinjau" class="mt-4" aria-live="polite"></div>
+        </section>
+      </div>
     </form>`);
   const form = $('#form-lapor', el);
   const error = $('[data-error]', form);
-  form.lokasi_pilih.onchange = () => ($('#wadah-lain', form).hidden = form.lokasi_pilih.value !== 'lain');
-  form.deskripsi.oninput = () => ($('#hitung', form).textContent = `${form.deskripsi.value.length} / 500 karakter`);
+  const lokasiDipilih = () => (form.lokasi_pilih.value === 'lain' ? form.lokasi_lain.value.trim() : form.lokasi_pilih.value);
+  const pratinjau = () => render($('#pratinjau', form), html`<div class="rounded-lg border border-line border-l-4 border-l-wait-dot p-4">
+    <div class="flex items-start justify-between gap-3"><div class="min-w-0">
+      <p class="truncate font-semibold ${form.kategori.value ? '' : 'text-muted'}">${form.kategori.value || 'Sarana belum dipilih'}</p>
+      <p class="truncate text-sm ${lokasiDipilih() ? 'text-ink' : 'text-muted'}">${lokasiDipilih() || 'Lokasi belum dipilih'}</p></div>${chipStatus('Menunggu')}</div>
+    <p class="mt-3 line-clamp-3 text-sm ${form.deskripsi.value.trim() ? 'text-ink/85' : 'text-muted'}">${form.deskripsi.value.trim() || 'Deskripsi kerusakan akan tampil di sini.'}</p>
+    <p class="mt-3 border-t border-line pt-3 text-xs text-muted">Pelapor: <span class="font-semibold text-ink">${akun.nama}</span>, ${jenisPelapor(akun.nis_nip)}</p></div>`);
+  pratinjau();
+  form.kategori.onchange = pratinjau;
+  form.lokasi_lain.oninput = pratinjau;
+  form.lokasi_pilih.onchange = () => { $('#wadah-lain', form).hidden = form.lokasi_pilih.value !== 'lain'; pratinjau(); };
+  form.deskripsi.oninput = () => { $('#hitung', form).textContent = `${form.deskripsi.value.length} / 500 karakter`; pratinjau(); };
   form.foto.onchange = () => {
     const file = form.foto.files[0];
     if (!file) return;
@@ -482,25 +544,19 @@ function lapor(el) {
 function statistik(el) {
   if (!admin()) return (location.hash = '#/beranda');
   return muat(el, ['/stats'], (s) => {
-    const j = Object.fromEntries(s.per_status.map((x) => [x.status, x]));
+    const kat = s.per_kategori[0];
+    const lok = s.per_lokasi[0];
     render(el, html`
-      <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-2xl font-bold">Statistik laporan</h2>
-        <p class="mt-1 text-muted">Sorot atau ketuk grafik untuk melihat rincian setiap bagian.</p></div>
-        <button id="ekspor-stat" type="button" class="btn-ghost">${ikon('download', 'icon-sm')}Ekspor CSV</button></div>
-      <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <a href="#/laporan?status=Menunggu" class="lift rounded-xl bg-wait-bg p-5 sm:col-span-2 xl:col-span-1">
-          <p class="text-sm font-semibold text-wait">Menunggu verifikasi</p><p class="num mt-1 text-4xl font-bold">${j.Menunggu.jumlah}</p>
-          <p class="num mt-1 text-sm text-ink/70">${Math.round(j.Menunggu.persen)}% dari semua laporan</p></a>
-        ${['Diproses', 'Selesai'].map((st) => html`<a href="#/laporan?status=${st}" class="panel lift p-5"><p class="text-sm text-muted">${st}</p>
-          <p class="num mt-1 text-3xl font-bold">${j[st].jumlah}</p><p class="num text-sm text-muted">${Math.round(j[st].persen)}% dari semua laporan</p></a>`)}
-        <div class="panel p-5"><p class="text-sm text-muted">Total laporan</p><p class="num mt-1 text-3xl font-bold">${s.total}</p></div>
-      </div>
+      ${kepala('Statistik laporan', s.total
+        ? `${s.total} laporan tercatat. Paling banyak tentang ${kat?.nama?.toLowerCase()}, dan ${lok?.nama} paling sering melapor. Sorot grafik untuk rinciannya.`
+        : 'Belum ada laporan yang tercatat.',
+        html`<button id="ekspor-stat" type="button" class="btn-ghost">${ikon('download', 'icon-sm')}Ekspor CSV</button>`)}
+      <div id="g-status"></div>
       <div class="mt-6 grid gap-6 lg:grid-cols-2">
-        <section class="panel p-5"><h3 class="font-bold">Laporan per status</h3><div class="mt-4" id="g-status"></div></section>
         <section class="panel p-5"><h3 class="font-bold">Laporan per kategori sarana</h3><div class="mt-4" id="g-kat"></div></section>
-        <section class="panel p-5 lg:col-span-2"><h3 class="font-bold">Lokasi dengan laporan terbanyak</h3><div class="mt-4" id="g-lok"></div></section>
+        <section class="panel p-5"><h3 class="font-bold">Lokasi dengan laporan terbanyak</h3><div class="mt-4" id="g-lok"></div></section>
       </div>`);
-    donat($('#g-status', el), s.per_status.map((x) => ({ label: x.status, value: x.jumlah, color: WARNA_STATUS[x.status] })), { judul: 'Laporan per status' });
+    pita($('#g-status', el), s.per_status.map((x) => ({ label: x.status, value: x.jumlah })));
     donat($('#g-kat', el), s.per_kategori.map((x, i) => ({ label: x.nama, value: x.jumlah, color: WARNA_KATEGORI[i % WARNA_KATEGORI.length] })), { judul: 'Laporan per kategori' });
     batang($('#g-lok', el), s.per_lokasi.map((x) => ({ label: x.nama, value: x.jumlah })), { warna: '#123B5D' });
     $('#ekspor-stat', el).onclick = () => ekspor({});
@@ -508,20 +564,46 @@ function statistik(el) {
 }
 
 /* ---------- Halaman: Notifikasi ---------- */
+function jenisNotif(n) {
+  if (/selesai/i.test(n.judul)) return ['circle-check', 'bg-done-bg text-done'];
+  if (/diproses/i.test(n.judul)) return ['wrench', 'bg-proc-bg text-proc'];
+  if (/baru|menunggu/i.test(n.judul)) return ['inbox', 'bg-wait-bg text-wait'];
+  return ['bell', 'bg-sky text-navy'];
+}
+
+const awalHari = (d) => new Date(d).setHours(0, 0, 0, 0);
+function kelompokHari(iso) {
+  const selisih = Math.round((awalHari(Date.now()) - awalHari(iso)) / 864e5);
+  if (selisih <= 0) return 'Hari ini';
+  if (selisih === 1) return 'Kemarin';
+  if (selisih < 7) return 'Minggu ini';
+  return 'Lebih lama';
+}
+
 function notifikasi(el) {
   return muat(el, ['/notifications'], (n) => {
-    render(el, html`
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-muted"><span class="num font-semibold text-ink">${n.belum_dibaca}</span> notifikasi belum dibaca</p>
-        ${n.belum_dibaca ? html`<button id="baca-semua" type="button" class="btn-ghost">${ikon('check-check', 'icon-sm')}Tandai semua dibaca</button>` : ''}
-      </div>
-      <section class="panel mt-4">${n.data.length ? html`<ul class="divide-y divide-line">${n.data.map((x) => html`
-        <li><button type="button" data-notif="${x.id}" data-laporan="${x.laporan_id ?? ''}" class="flex w-full items-start gap-4 px-5 py-4 text-left hover:bg-canvas ${x.dibaca ? '' : 'bg-sky/60'}">
-          <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${x.dibaca ? 'bg-transparent' : 'bg-blue'}"></span>
-          <span class="flex-1"><span class="block font-semibold">${x.judul}</span><span class="block text-sm text-muted">${x.pesan}</span>
-          <span class="num mt-1 block text-xs text-muted">${tanggalJam(x.created_at)}</span></span>
-          ${x.laporan_id ? html`<span class="self-center text-sm font-semibold text-blue">Buka</span>` : ''}</button></li>`)}</ul>`
-      : kosong('bell', 'Belum ada notifikasi', admin() ? 'Kamu akan diberi tahu saat ada laporan baru.' : 'Kamu akan diberi tahu saat status laporanmu berubah.')}</section>`);
+    const grup = [];
+    n.data.forEach((x) => {
+      const nama = kelompokHari(x.created_at);
+      if (grup.at(-1)?.[0] !== nama) grup.push([nama, []]);
+      grup.at(-1)[1].push(x);
+    });
+    render(el, html`<div class="mx-auto max-w-3xl">
+      ${kepala('Notifikasi', n.belum_dibaca ? `${n.belum_dibaca} notifikasi belum dibaca.` : 'Semua notifikasi sudah dibaca.',
+        n.belum_dibaca ? html`<button id="baca-semua" type="button" class="btn-ghost">${ikon('check-check', 'icon-sm')}Tandai semua dibaca</button>` : '')}
+      ${n.data.length ? grup.map(([nama, isi]) => html`<section class="mb-6" aria-label="${nama}">
+        <h3 class="mb-2 text-sm font-semibold text-muted">${nama}</h3>
+        <ul class="panel divide-y divide-line overflow-hidden">${isi.map((x) => {
+          const [ic, warna] = jenisNotif(x);
+          return html`<li><button type="button" data-notif="${x.id}" data-laporan="${x.laporan_id ?? ''}" class="flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-canvas ${x.dibaca ? '' : 'bg-sky/50'}">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full ${warna}">${ikon(ic, 'icon-sm')}</span>
+            <span class="min-w-0 flex-1"><span class="flex items-center gap-2 font-semibold">${x.judul}${x.dibaca ? '' : raw('<span class="titik-baru h-2 w-2 rounded-full bg-blue" aria-label="Belum dibaca"></span>')}</span>
+              <span class="block text-sm text-muted">${x.pesan}</span>
+              <span class="num mt-1 block text-xs text-muted">${tanggalJam(x.created_at)}</span></span>
+            ${x.laporan_id ? html`<span class="self-center text-sm font-semibold text-blue">Buka</span>` : ''}</button></li>`;
+        })}</ul></section>`)
+      : html`<section class="panel">${kosong('bell', 'Belum ada notifikasi', admin() ? 'Kamu akan diberi tahu saat ada laporan baru.' : 'Kamu akan diberi tahu saat status laporanmu berubah.')}</section>`}
+    </div>`);
     const semua = $('#baca-semua', el);
     if (semua) semua.onclick = async () => {
       try {
@@ -534,8 +616,8 @@ function notifikasi(el) {
     };
     el.querySelectorAll('[data-notif]').forEach((b) => (b.onclick = async () => {
       api.post(`/notifications/${b.dataset.notif}/read`).then(() => { cache.delete('/notifications'); segarkanLencana(); }).catch(() => {});
-      b.classList.remove('bg-sky/60');
-      b.firstElementChild.classList.replace('bg-blue', 'bg-transparent');
+      b.classList.remove('bg-sky/50');
+      b.querySelector('.titik-baru')?.remove();
       if (b.dataset.laporan) bukaDetail(+b.dataset.laporan);
     }));
   }, () => notifikasi(el));
@@ -544,25 +626,34 @@ function notifikasi(el) {
 /* ---------- Halaman: Profil ---------- */
 function profil(el) {
   render(el, html`
-    <div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
-      <section class="panel grid content-start justify-items-center gap-3 p-6 text-center">
-        <span id="avatar-besar" class="grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-bold text-navy"></span>
-        <div><p class="font-bold">${akun.nama}</p><p class="text-sm text-muted">${labelAkun()}</p></div>
-        <label class="btn-ghost btn-sm cursor-pointer" for="p-foto">${ikon('image-up', 'icon-sm')}Ganti foto profil</label>
-        <input id="p-foto" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
+    ${kepala('Profil', admin() ? 'Data akun pengelola sarana dan prasarana.' : 'Nama dan nomor induk ini yang terlihat oleh sarpras saat kamu melapor.')}
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      <section class="panel overflow-hidden lg:sticky lg:top-24">
+        <div class="relative h-24 overflow-hidden bg-navy"><img src="img/logo.png" alt="" class="pointer-events-none absolute -top-8 -right-6 w-40 opacity-[.12] select-none"></div>
+        <div class="-mt-12 grid justify-items-center gap-3 px-6 pb-5 text-center">
+          <span id="avatar-besar" class="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-bold text-navy ring-4 ring-gold"></span>
+          <div><p class="text-lg font-bold">${akun.nama}</p><p class="text-sm text-muted">${labelAkun()}</p></div>
+          <label class="btn-ghost btn-sm cursor-pointer" for="p-foto">${ikon('image-up', 'icon-sm')}Ganti foto profil</label>
+          <input id="p-foto" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
+        </div>
+        <dl class="grid gap-2.5 border-t border-line px-6 py-4 text-sm">
+          <div class="flex justify-between gap-4"><dt class="text-muted">${nomorInduk(akun.nis_nip)}</dt>${akun.nis_nip ? html`<dd class="kode">${akun.nis_nip}</dd>` : raw('<dd class="text-muted">Belum diisi</dd>')}</div>
+          <div class="flex justify-between gap-4"><dt class="text-muted">Email</dt><dd class="truncate">${akun.email}</dd></div>
+        </dl>
+        <div id="aktivitas" class="border-t border-line px-6 py-4"></div>
       </section>
       <div class="grid gap-6">
         <form id="form-profil" class="panel grid gap-5 p-6" novalidate>
-          <h2 class="text-lg font-bold">Data akun</h2>
+          <div><h3 class="text-lg font-bold">Data akun</h3><p class="text-sm text-muted">Perubahan langsung berlaku di laporan berikutnya.</p></div>
           <div class="grid gap-5 sm:grid-cols-2">
             <div class="field"><label class="label" for="p-nama">Nama lengkap</label><input id="p-nama" name="nama" class="input" value="${akun.nama}" maxlength="100" required></div>
-            <div class="field"><label class="label" for="p-nis">NIS atau NIP</label><input id="p-nis" name="nis_nip" class="input num" value="${akun.nis_nip || ''}" inputmode="numeric"></div>
+            <div class="field"><label class="label" for="p-nis">NIS atau NIP</label><input id="p-nis" name="nis_nip" class="input kode" value="${akun.nis_nip || ''}" inputmode="numeric"></div>
             <div class="field sm:col-span-2"><label class="label" for="p-email">Email</label><input id="p-email" name="email" type="email" class="input" value="${akun.email}" required></div>
           </div>
           <button type="submit" class="btn-primary justify-self-start">Simpan perubahan</button>
         </form>
         <form id="form-sandi" class="panel grid gap-5 p-6" novalidate>
-          <h2 class="text-lg font-bold">Ganti kata sandi</h2>
+          <div><h3 class="text-lg font-bold">Ganti kata sandi</h3><p class="text-sm text-muted">Minimal 8 karakter. Kamu tetap masuk di perangkat ini setelah menggantinya.</p></div>
           <div class="grid gap-5 sm:grid-cols-3">
             <div class="field"><label class="label" for="s-lama">Kata sandi lama</label><input id="s-lama" name="password_lama" type="password" class="input" autocomplete="current-password"></div>
             <div class="field"><label class="label" for="s-baru">Kata sandi baru</label><input id="s-baru" name="password" type="password" class="input" autocomplete="new-password"></div>
@@ -573,6 +664,23 @@ function profil(el) {
       </div>
     </div>`);
   pasangAvatar($('#avatar-besar', el), true);
+
+  // Ringkasan aktivitas akun di kartu kiri
+  const akt = $('#aktivitas', el);
+  const angka = (judul, data) => render(akt, html`<p class="text-sm font-semibold">${judul}</p>
+    <dl class="mt-3 grid grid-cols-3 gap-2 text-center">${data.map(([label, nilai]) => html`<div class="rounded-lg bg-canvas px-2 py-2.5">
+      <dd class="num text-xl font-bold">${nilai}</dd><dt class="text-xs text-muted">${label}</dt></div>`)}</dl>`);
+  if (admin()) {
+    muat(akt, ['/stats'], (s) => {
+      const j = Object.fromEntries(s.per_status.map((x) => [x.status, x.jumlah]));
+      angka('Laporan di sekolah', [['Total', s.total], ['Menunggu', j.Menunggu || 0], ['Selesai', j.Selesai || 0]]);
+    }, () => {});
+  } else {
+    muat(akt, ['/reports?per_page=100'], (lap) => {
+      const h = (st) => lap.data.filter((r) => r.status === st).length;
+      angka('Laporan kamu', [['Dikirim', lap.data.length], ['Diproses', h('Diproses')], ['Selesai', h('Selesai')]]);
+    }, () => {});
+  }
 
   const simpanAkun = (user) => { akun = user; sesi.simpan(null, user); kerangka(); };
   const kirimForm = (form, isi, pesanOk, setelah) => async (e) => {
@@ -645,6 +753,7 @@ function rute() {
 
 if (akun) {
   kerangka();
+  $('#hari-ini').textContent = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   addEventListener('hashchange', () => { rute(); halaman.focus({ preventScroll: true }); });
   Promise.resolve(rute()).finally(() => setTimeout(prefetch, 300));
   tampilkanFlash();
