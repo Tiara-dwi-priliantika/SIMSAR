@@ -1,20 +1,16 @@
-
 import 'package:flutter/material.dart';
 
-import '../../data/akun_dummy.dart';
-import '../../data/laporan_dummy.dart';
+import '../../data/akun.dart';
+import '../../data/laporan.dart';
 import '../../utils/app_colors.dart';
 import 'admin_laporan_screen.dart';
 import 'admin_statistik_screen.dart';
 import 'admin_profile_screen.dart';
 
 class AdminDashboardScreen extends StatelessWidget {
-  final AkunDummy akun;
+  final Akun akun;
 
-  const AdminDashboardScreen({
-    super.key,
-    required this.akun,
-  });
+  const AdminDashboardScreen({super.key, required this.akun});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +18,7 @@ class AdminDashboardScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: ValueListenableBuilder<List<Laporan>>(
-          valueListenable: LaporanDummy.laporan,
+          valueListenable: DataLaporan.laporan,
           builder: (context, daftarLaporan, child) {
             final total = daftarLaporan.length;
             final menunggu = daftarLaporan
@@ -99,9 +95,7 @@ class AdminDashboardScreen extends StatelessWidget {
                                   children: [
                                     Icon(Icons.notifications_active_rounded),
                                     SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text('Notifikasi'),
-                                    ),
+                                    Expanded(child: Text('Notifikasi')),
                                   ],
                                 ),
                                 content: SizedBox(
@@ -120,24 +114,27 @@ class AdminDashboardScreen extends StatelessWidget {
                                               'ditindaklanjuti.',
                                             ),
                                             const SizedBox(height: 12),
-                                            ...daftarLaporan.take(3).map(
-                                              (laporan) => ListTile(
-                                                contentPadding: EdgeInsets.zero,
-                                                leading: Icon(
-                                                  Icons.assignment_rounded,
-                                                  color: AppColors.navy,
+                                            ...daftarLaporan
+                                                .take(3)
+                                                .map(
+                                                  (laporan) => ListTile(
+                                                    contentPadding:
+                                                        EdgeInsets.zero,
+                                                    leading: Icon(
+                                                      Icons.assignment_rounded,
+                                                      color: AppColors.navy,
+                                                    ),
+                                                    title: Text(
+                                                      laporan.judul,
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                    subtitle: Text(
+                                                      'Status: ${laporan.status}',
+                                                    ),
+                                                  ),
                                                 ),
-                                                title: Text(
-                                                  laporan.judul,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                                subtitle: Text(
-                                                  'Status: ${laporan.status}',
-                                                ),
-                                              ),
-                                            ),
                                           ],
                                         ),
                                 ),
@@ -225,10 +222,7 @@ class AdminDashboardScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [
-                          AppColors.navy,
-                          AppColors.blue,
-                        ],
+                        colors: [AppColors.navy, AppColors.blue],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -285,10 +279,7 @@ class AdminDashboardScreen extends StatelessWidget {
                   // Ringkasan laporan
                   const Text(
                     'Ringkasan Laporan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 14),
 
@@ -332,25 +323,20 @@ class AdminDashboardScreen extends StatelessWidget {
                   // Menu pengelolaan
                   const Text(
                     'Menu Pengelolaan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 14),
 
                   _KartuMenuAdmin(
                     ikon: Icons.assignment_outlined,
                     judul: 'Kelola Laporan',
-                    deskripsi:
-                        'Lihat laporan dan perbarui status kerusakan.',
+                    deskripsi: 'Lihat laporan dan perbarui status kerusakan.',
                     warna: AppColors.navy,
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              const AdminLaporanScreen(),
+                          builder: (context) => const AdminLaporanScreen(),
                         ),
                       );
                     },
@@ -361,15 +347,13 @@ class AdminDashboardScreen extends StatelessWidget {
                   _KartuMenuAdmin(
                     ikon: Icons.bar_chart_rounded,
                     judul: 'Statistik Laporan',
-                    deskripsi:
-                        'Lihat ringkasan dan perkembangan laporan.',
+                    deskripsi: 'Lihat ringkasan dan perkembangan laporan.',
                     warna: Colors.green,
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              const AdminStatistikScreen(),
+                          builder: (context) => const AdminStatistikScreen(),
                         ),
                       );
                     },
@@ -393,8 +377,7 @@ class AdminDashboardScreen extends StatelessWidget {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) =>
-                                  const AdminLaporanScreen(),
+                              builder: (context) => const AdminLaporanScreen(),
                             ),
                           );
                         },
@@ -408,11 +391,11 @@ class AdminDashboardScreen extends StatelessWidget {
                   if (daftarLaporan.isEmpty)
                     const _PesanKosong()
                   else
-                    ...daftarLaporan.take(3).map(
-                      (laporan) => _KartuLaporanTerbaru(
-                        laporan: laporan,
-                      ),
-                    ),
+                    ...daftarLaporan
+                        .take(3)
+                        .map(
+                          (laporan) => _KartuLaporanTerbaru(laporan: laporan),
+                        ),
 
                   const SizedBox(height: 20),
                 ],
@@ -464,10 +447,7 @@ class _KartuStatistik extends StatelessWidget {
               ),
               Text(
                 judul,
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
               ),
             ],
           ),
@@ -537,10 +517,7 @@ class _KartuMenuAdmin extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.grey.shade500,
-              ),
+              Icon(Icons.chevron_right_rounded, color: Colors.grey.shade500),
             ],
           ),
         ),
@@ -552,9 +529,7 @@ class _KartuMenuAdmin extends StatelessWidget {
 class _KartuLaporanTerbaru extends StatelessWidget {
   final Laporan laporan;
 
-  const _KartuLaporanTerbaru({
-    required this.laporan,
-  });
+  const _KartuLaporanTerbaru({required this.laporan});
 
   @override
   Widget build(BuildContext context) {
@@ -587,10 +562,7 @@ class _KartuLaporanTerbaru extends StatelessWidget {
               color: AppColors.lightBlue,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              laporan.ikon,
-              color: AppColors.navy,
-            ),
+            child: Icon(laporan.ikon, color: AppColors.navy),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -611,10 +583,7 @@ class _KartuLaporanTerbaru extends StatelessWidget {
                   laporan.lokasi,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade600,
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 7),
                 Container(

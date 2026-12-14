@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
-import '../../data/laporan_dummy.dart';
+
+import '../../data/laporan.dart';
 import '../../utils/app_colors.dart';
 
 class AdminStatistikScreen extends StatelessWidget {
@@ -20,7 +20,7 @@ class AdminStatistikScreen extends StatelessWidget {
         ),
       ),
       body: ValueListenableBuilder<List<Laporan>>(
-        valueListenable: LaporanDummy.laporan,
+        valueListenable: DataLaporan.laporan,
         builder: (context, daftarLaporan, child) {
           final total = daftarLaporan.length;
 
@@ -43,10 +43,7 @@ class AdminStatistikScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [
-                      AppColors.navy,
-                      AppColors.blue,
-                    ],
+                    colors: [AppColors.navy, AppColors.blue],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -57,10 +54,7 @@ class AdminStatistikScreen extends StatelessWidget {
                   children: [
                     const Text(
                       'Total Laporan Kerusakan',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                      ),
+                      style: TextStyle(color: Colors.white, fontSize: 14),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -74,10 +68,7 @@ class AdminStatistikScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     const Text(
                       'Jumlah seluruh laporan yang tercatat',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ),
@@ -85,10 +76,7 @@ class AdminStatistikScreen extends StatelessWidget {
               const SizedBox(height: 24),
               const Text(
                 'Ringkasan Status',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               _BarisStatistik(
@@ -124,17 +112,13 @@ class AdminStatistikScreen extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: AppColors.navy,
-                    ),
+                    Icon(Icons.info_outline_rounded, color: AppColors.navy),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
                         'Statistik diperbarui secara otomatis '
                         'ketika status laporan berubah. Data '
-                        'saat ini masih menggunakan penyimpanan '
-                        'dummy di dalam aplikasi.',
+                        'diambil dari server SIMSAR.',
                         style: TextStyle(height: 1.5),
                       ),
                     ),
@@ -191,17 +175,12 @@ class _BarisStatistik extends StatelessWidget {
               Expanded(
                 child: Text(
                   judul,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
               Text(
                 '$jumlah laporan',
-                style: TextStyle(
-                  color: warna,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(color: warna, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -220,10 +199,7 @@ class _BarisStatistik extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Text(
               '${(persentase * 100).toStringAsFixed(1)}%',
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
             ),
           ),
         ],

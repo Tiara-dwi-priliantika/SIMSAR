@@ -1,20 +1,16 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../data/akun_dummy.dart';
+import '../../data/akun.dart';
 import '../../utils/app_colors.dart';
 import '../auth/login_screen.dart';
 
 class AdminProfileScreen extends StatefulWidget {
-  final AkunDummy akun;
+  final Akun akun;
 
-  const AdminProfileScreen({
-    super.key,
-    required this.akun,
-  });
+  const AdminProfileScreen({super.key, required this.akun});
 
   @override
   State<AdminProfileScreen> createState() => _AdminProfileScreenState();
@@ -39,6 +35,10 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     namaController = TextEditingController(text: widget.akun.nama);
     emailController = TextEditingController(text: widget.akun.email);
     nisNipController = TextEditingController(text: widget.akun.nisNip);
+    // Foto profil tersimpan privat di server, diambil dengan token.
+    PengelolaAkun.fotoProfil(widget.akun).then((b) {
+      if (mounted && b != null) setState(() => fotoProfil = b);
+    });
   }
 
   @override
@@ -85,9 +85,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal memilih foto. Silakan coba lagi.'),
-        ),
+        const SnackBar(content: Text('Gagal memilih foto. Silakan coba lagi.')),
       );
     }
   }
@@ -100,47 +98,44 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   }
 
   // Menyimpan seluruh perubahan profil sekaligus.
-  void _simpanProfil() {
+  Future<void> _simpanProfil() async {
     final nama = namaController.text.trim();
     final email = emailController.text.trim();
     final nisNip = nisNipController.text.trim();
 
     if (nama.isEmpty || email.isEmpty || nisNip.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Semua kolom harus diisi.'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Semua kolom harus diisi.')));
       return;
     }
 
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Masukkan alamat email yang valid.'),
-        ),
+        const SnackBar(content: Text('Masukkan alamat email yang valid.')),
       );
       return;
     }
 
-    // Memastikan email tidak digunakan akun lain.
-    for (final akun in PengelolaAkun.daftarAkun) {
-      if (!identical(akun, widget.akun) &&
-          akun.email.toLowerCase() == email.toLowerCase()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Email sudah digunakan akun lain.'),
-          ),
-        );
-        return;
+    try {
+      await PengelolaAkun.perbarui(
+        widget.akun,
+        nama: nama,
+        email: email,
+        nisNip: nisNip,
+      );
+      // shortcut: hapus foto hanya berlaku di perangkat (API belum punya hapus foto profil).
+      if (fotoProfil != null && !identical(fotoProfil, fotoProfilSebelumEdit)) {
+        await PengelolaAkun.unggahFoto(widget.akun, fotoProfil!);
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      return;
     }
+    if (!mounted) return;
 
     setState(() {
-      widget.akun.nama = nama;
-      widget.akun.email = email;
-      widget.akun.nisNip = nisNip;
-
       fotoProfilSebelumEdit = null;
       sedangEdit = false;
     });
@@ -178,9 +173,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           ),
           title: const Text(
             'Keluar dari akun?',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold),
           ),
           content: const Text(
             'Apakah kamu yakin ingin keluar dari akun admin?',
@@ -195,14 +188,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 backgroundColor: AppColors.navy,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(dialogContext);
 
+                await PengelolaAkun.logout();
+                if (!mounted) return;
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const LoginScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const LoginScreen()),
                   (route) => false,
                 );
               },
@@ -224,9 +217,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         elevation: 0,
         title: Text(
           sedangEdit ? 'Edit Profil Admin' : 'Profil Admin',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: ListView(
@@ -238,10 +229,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [
-                  AppColors.navy,
-                  AppColors.blue,
-                ],
+                colors: [AppColors.navy, AppColors.blue],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -301,23 +289,15 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 if (sedangEdit) ...[
                   TextButton.icon(
                     onPressed: _pilihFotoProfil,
-                    icon: const Icon(
-                      Icons.add_a_photo_outlined,
-                      size: 17,
-                    ),
+                    icon: const Icon(Icons.add_a_photo_outlined, size: 17),
                     label: const Text('Ganti Foto Profil'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                    ),
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
                   ),
 
                   if (fotoProfil != null)
                     TextButton.icon(
                       onPressed: _hapusFotoProfil,
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 17,
-                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 17),
                       label: const Text('Hapus Foto'),
                       style: TextButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -330,8 +310,8 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 Text(
                   sedangEdit
                       ? namaController.text.isEmpty
-                          ? widget.akun.nama
-                          : namaController.text
+                            ? widget.akun.nama
+                            : namaController.text
                       : widget.akun.nama,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -346,14 +326,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 Text(
                   sedangEdit
                       ? emailController.text.isEmpty
-                          ? widget.akun.email
-                          : emailController.text
+                            ? widget.akun.email
+                            : emailController.text
                       : widget.akun.email,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
 
                 const SizedBox(height: 14),
@@ -396,10 +373,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
 
           Text(
             sedangEdit ? 'Ubah Informasi Akun' : 'Informasi Akun',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
 
           const SizedBox(height: 14),
@@ -436,19 +410,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           SizedBox(
             height: 50,
             child: ElevatedButton.icon(
-              onPressed: sedangEdit
-                  ? _simpanProfil
-                  : _mulaiEditProfil,
-              icon: Icon(
-                sedangEdit
-                    ? Icons.save_outlined
-                    : Icons.edit_rounded,
-              ),
+              onPressed: sedangEdit ? _simpanProfil : _mulaiEditProfil,
+              icon: Icon(sedangEdit ? Icons.save_outlined : Icons.edit_rounded),
               label: Text(
                 sedangEdit ? 'Simpan Perubahan' : 'Edit Profil',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.navy,
@@ -471,9 +437,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 label: const Text('Batal'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.navy,
-                  side: const BorderSide(
-                    color: AppColors.navy,
-                  ),
+                  side: const BorderSide(color: AppColors.navy),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -493,15 +457,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text(
                   'Keluar dari Akun',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.red,
-                  side: const BorderSide(
-                    color: Colors.red,
-                  ),
+                  side: const BorderSide(color: Colors.red),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -514,10 +474,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           Center(
             child: Text(
               'SIMSAR • Sistem Informasi Sarana',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey.shade600,
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
             ),
           ),
         ],
@@ -544,17 +501,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           labelText: label,
           prefixIcon: Icon(ikon),
           filled: true,
-          fillColor: sedangEdit
-              ? Colors.white
-              : Colors.grey.shade50,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          fillColor: sedangEdit ? Colors.white : Colors.grey.shade50,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: AppColors.lightGray,
-            ),
+            borderSide: BorderSide(color: AppColors.lightGray),
           ),
         ),
       ),
@@ -591,10 +542,7 @@ class _InformasiProfil extends StatelessWidget {
               color: AppColors.lightBlue,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              ikon,
-              color: AppColors.navy,
-            ),
+            child: Icon(ikon, color: AppColors.navy),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -603,10 +551,7 @@ class _InformasiProfil extends StatelessWidget {
               children: [
                 Text(
                   judul,
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                 ),
                 const SizedBox(height: 5),
                 Text(

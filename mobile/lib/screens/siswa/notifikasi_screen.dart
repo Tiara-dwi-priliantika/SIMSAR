@@ -1,17 +1,13 @@
-
 import 'package:flutter/material.dart';
 
-import '../../data/akun_dummy.dart';
-import '../../data/notifikasi_dummy.dart';
+import '../../data/akun.dart';
+import '../../data/notifikasi.dart';
 import '../../utils/app_colors.dart';
 
 class NotifikasiScreen extends StatelessWidget {
-  final AkunDummy akun;
+  final Akun akun;
 
-  const NotifikasiScreen({
-    super.key,
-    required this.akun,
-  });
+  const NotifikasiScreen({super.key, required this.akun});
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +25,12 @@ class NotifikasiScreen extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        iconTheme: const IconThemeData(
-          color: AppColors.navy,
-        ),
+        iconTheme: const IconThemeData(color: AppColors.navy),
       ),
       body: ValueListenableBuilder<List<Notifikasi>>(
-        valueListenable: NotifikasiDummy.notifikasi,
+        valueListenable: DataNotifikasi.notifikasi,
         builder: (context, daftarNotifikasi, child) {
-          final daftarPengguna =
-              NotifikasiDummy.berdasarkanPengguna(akun.email);
+          final daftarPengguna = daftarNotifikasi;
 
           final belumDibaca = daftarPengguna
               .where((item) => !item.sudahDibaca)
@@ -65,9 +58,7 @@ class NotifikasiScreen extends StatelessWidget {
                     if (belumDibaca > 0)
                       TextButton(
                         onPressed: () {
-                          NotifikasiDummy.tandaiSemuaDibaca(
-                            akun.email,
-                          );
+                          DataNotifikasi.tandaiSemuaDibaca().ignore();
                         },
                         child: const Text(
                           'Tandai Semua Dibaca',
@@ -83,20 +74,12 @@ class NotifikasiScreen extends StatelessWidget {
               ),
               Expanded(
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(
-                    20,
-                    5,
-                    20,
-                    20,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 5, 20, 20),
                   itemCount: daftarPengguna.length,
                   itemBuilder: (context, index) {
                     final item = daftarPengguna[index];
 
-                    return _kartuNotifikasi(
-                      item,
-                      context,
-                    );
+                    return _kartuNotifikasi(item, context);
                   },
                 ),
               ),
@@ -107,10 +90,7 @@ class NotifikasiScreen extends StatelessWidget {
     );
   }
 
-  Widget _kartuNotifikasi(
-    Notifikasi item,
-    BuildContext context,
-  ) {
+  Widget _kartuNotifikasi(Notifikasi item, BuildContext context) {
     final sudahDibaca = item.sudahDibaca;
 
     Color warnaStatus;
@@ -137,7 +117,7 @@ class NotifikasiScreen extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
-        NotifikasiDummy.tandaiDibaca(item.id);
+        DataNotifikasi.tandaiDibaca(item.id).ignore();
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -146,9 +126,7 @@ class NotifikasiScreen extends StatelessWidget {
           color: sudahDibaca ? Colors.white : const Color(0xFFF0F6FF),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: sudahDibaca
-                ? AppColors.lightGray
-                : const Color(0xFFBBD8F5),
+            color: sudahDibaca ? AppColors.lightGray : const Color(0xFFBBD8F5),
           ),
         ),
         child: Row(
@@ -161,11 +139,7 @@ class NotifikasiScreen extends StatelessWidget {
                 color: latarStatus,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(
-                ikonStatus,
-                color: warnaStatus,
-                size: 25,
-              ),
+              child: Icon(ikonStatus, color: warnaStatus, size: 25),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -174,10 +148,10 @@ class NotifikasiScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Pembaruan Laporan',
-                          style: TextStyle(
+                          item.judul,
+                          style: const TextStyle(
                             color: AppColors.navy,
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
@@ -197,58 +171,17 @@ class NotifikasiScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 7),
                   Text(
-                    'Laporan ${item.kategori} di ${item.lokasi} '
-                    'telah diperbarui.',
+                    item.pesan,
                     style: const TextStyle(
                       color: AppColors.gray,
                       fontSize: 12,
                       height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 9),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    children: [
-                      Text(
-                        item.statusLama,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.gray,
-                        ),
-                      ),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 14,
-                        color: AppColors.gray,
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: latarStatus,
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        child: Text(
-                          item.statusBaru,
-                          style: TextStyle(
-                            color: warnaStatus,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 10),
                   Text(
                     _formatTanggal(item.tanggal),
-                    style: const TextStyle(
-                      color: AppColors.gray,
-                      fontSize: 10,
-                    ),
+                    style: const TextStyle(color: AppColors.gray, fontSize: 10),
                   ),
                 ],
               ),
@@ -311,11 +244,9 @@ class NotifikasiScreen extends StatelessWidget {
         '${tanggal.month.toString().padLeft(2, '0')}/'
         '${tanggal.year}';
 
-    final jam =
-        tanggal.hour.toString().padLeft(2, '0');
+    final jam = tanggal.hour.toString().padLeft(2, '0');
 
-    final menit =
-        tanggal.minute.toString().padLeft(2, '0');
+    final menit = tanggal.minute.toString().padLeft(2, '0');
 
     return '$tanggalFormat • $jam:$menit';
   }

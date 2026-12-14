@@ -1,20 +1,18 @@
-
 import 'package:flutter/material.dart';
 
-import '../../data/laporan_dummy.dart';
+import '../../data/laporan.dart';
+import '../../widgets/foto_api.dart';
 import '../../utils/app_colors.dart';
 
 class RiwayatLaporanScreen extends StatefulWidget {
   const RiwayatLaporanScreen({super.key});
 
   @override
-  State<RiwayatLaporanScreen> createState() =>
-      _RiwayatLaporanScreenState();
+  State<RiwayatLaporanScreen> createState() => _RiwayatLaporanScreenState();
 }
 
 class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   String _filterStatus = 'Semua';
 
@@ -47,8 +45,8 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
     final kataKunci = _searchController.text.toLowerCase().trim();
 
     return semuaLaporan.where((laporan) {
-      final cocokStatus = _filterStatus == 'Semua' ||
-          laporan.status == _filterStatus;
+      final cocokStatus =
+          _filterStatus == 'Semua' || laporan.status == _filterStatus;
 
       final cocokPencarian =
           laporan.judul.toLowerCase().contains(kataKunci) ||
@@ -92,9 +90,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
         return SafeArea(
@@ -168,10 +164,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                 const SizedBox(height: 22),
                 _detailBaris('Kategori', laporan.kategori),
                 _detailBaris('Lokasi', laporan.lokasi),
-                _detailBaris(
-                  'Tanggal',
-                  _formatTanggal(laporan.tanggal),
-                ),
+                _detailBaris('Tanggal', _formatTanggal(laporan.tanggal)),
                 const SizedBox(height: 10),
                 const Text(
                   'Deskripsi Kerusakan',
@@ -183,12 +176,9 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                 const SizedBox(height: 7),
                 Text(
                   laporan.deskripsi,
-                  style: const TextStyle(
-                    height: 1.5,
-                    color: AppColors.gray,
-                  ),
+                  style: const TextStyle(height: 1.5, color: AppColors.gray),
                 ),
-                if (laporan.foto != null) ...[
+                if (laporan.adaFoto) ...[
                   const SizedBox(height: 18),
                   const Text(
                     'Foto Kerusakan',
@@ -200,12 +190,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: Image.memory(
-                      laporan.foto!,
-                      width: double.infinity,
-                      height: 210,
-                      fit: BoxFit.cover,
-                    ),
+                    child: FotoApi(laporan.pathFoto, height: 210),
                   ),
                 ],
                 const SizedBox(height: 18),
@@ -244,10 +229,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
             width: 85,
             child: Text(
               judul,
-              style: const TextStyle(
-                color: AppColors.gray,
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: AppColors.gray, fontSize: 13),
             ),
           ),
           const Text(':  '),
@@ -276,22 +258,16 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: AppColors.navy,
-          ),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.navy),
         ),
         title: const Text(
           'Riwayat Laporan',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
         child: ValueListenableBuilder<List<Laporan>>(
-          valueListenable: LaporanDummy.laporan,
+          valueListenable: DataLaporan.laporan,
           builder: (context, semuaLaporan, _) {
             final laporan = _laporanTersaring(semuaLaporan);
 
@@ -311,10 +287,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                     children: [
                       const Text(
                         'Pantau laporan kerusakanmu',
-                        style: TextStyle(
-                          color: AppColors.gray,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: AppColors.gray, fontSize: 13),
                       ),
                       const SizedBox(height: 17),
                       Row(
@@ -371,9 +344,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 15,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 15),
                     ),
                   ),
                 ),
@@ -395,12 +366,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                   child: laporan.isEmpty
                       ? _tampilanKosong()
                       : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                            20,
-                            8,
-                            20,
-                            24,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                           itemCount: laporan.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 12),
@@ -430,8 +396,9 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                                         height: 52,
                                         decoration: BoxDecoration(
                                           color: AppColors.lightBlue,
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                         ),
                                         child: Icon(
                                           item.ikon,
@@ -489,18 +456,17 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                                                   WrapCrossAlignment.center,
                                               children: [
                                                 Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 9,
-                                                    vertical: 5,
-                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 9,
+                                                        vertical: 5,
+                                                      ),
                                                   decoration: BoxDecoration(
-                                                    color:
-                                                        _latarStatus(status),
+                                                    color: _latarStatus(status),
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                      8,
-                                                    ),
+                                                          8,
+                                                        ),
                                                   ),
                                                   child: Text(
                                                     status,
@@ -544,17 +510,10 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
     );
   }
 
-  Widget _kartuRingkasan(
-    String judul,
-    int jumlah,
-    Color warna,
-  ) {
+  Widget _kartuRingkasan(String judul, int jumlah, Color warna) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: 13,
-          horizontal: 5,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
         decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.circular(13),
@@ -573,10 +532,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
             Text(
               judul,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.gray,
-                fontSize: 11,
-              ),
+              style: const TextStyle(color: AppColors.gray, fontSize: 11),
             ),
           ],
         ),
@@ -599,9 +555,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
         },
         selectedColor: AppColors.navy,
         backgroundColor: Colors.white,
-        side: BorderSide(
-          color: aktif ? AppColors.navy : AppColors.lightGray,
-        ),
+        side: BorderSide(color: aktif ? AppColors.navy : AppColors.lightGray),
         labelStyle: TextStyle(
           color: aktif ? Colors.white : AppColors.gray,
           fontSize: 12,
@@ -645,10 +599,7 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
             const Text(
               'Coba gunakan kata kunci atau filter status lain.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.gray,
-                height: 1.5,
-              ),
+              style: TextStyle(color: AppColors.gray, height: 1.5),
             ),
           ],
         ),

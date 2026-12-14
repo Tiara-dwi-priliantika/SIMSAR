@@ -1,28 +1,22 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../data/akun_dummy.dart';
-import '../../data/laporan_dummy.dart';
+import '../../data/akun.dart';
+import '../../data/laporan.dart';
 import '../../utils/app_colors.dart';
 
 class LaporKerusakanScreen extends StatefulWidget {
-  final AkunDummy akun;
+  final Akun akun;
 
-  const LaporKerusakanScreen({
-    super.key,
-    required this.akun,
-  });
+  const LaporKerusakanScreen({super.key, required this.akun});
 
   @override
-  State<LaporKerusakanScreen> createState() =>
-      _LaporKerusakanScreenState();
+  State<LaporKerusakanScreen> createState() => _LaporKerusakanScreenState();
 }
 
-class _LaporKerusakanScreenState
-    extends State<LaporKerusakanScreen> {
+class _LaporKerusakanScreenState extends State<LaporKerusakanScreen> {
   final _formKey = GlobalKey<FormState>();
   final _lokasiLainnyaController = TextEditingController();
   final _deskripsiController = TextEditingController();
@@ -88,11 +82,8 @@ class _LaporKerusakanScreenState
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memilih foto: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
     }
   }
 
@@ -101,9 +92,7 @@ class _LaporKerusakanScreenState
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(22),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) {
         return SafeArea(
@@ -139,9 +128,7 @@ class _LaporKerusakanScreenState
                     ),
                   ),
                   title: const Text('Galeri'),
-                  subtitle: const Text(
-                    'Pilih foto dari perangkat',
-                  ),
+                  subtitle: const Text('Pilih foto dari perangkat'),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     _pilihFoto(ImageSource.gallery);
@@ -156,9 +143,7 @@ class _LaporKerusakanScreenState
                     ),
                   ),
                   title: const Text('Kamera'),
-                  subtitle: const Text(
-                    'Ambil foto secara langsung',
-                  ),
+                  subtitle: const Text('Ambil foto secara langsung'),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     _pilihFoto(ImageSource.camera);
@@ -183,9 +168,7 @@ class _LaporKerusakanScreenState
     if (_fotoBytes == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Silakan tambahkan foto kerusakan terlebih dahulu.',
-          ),
+          content: Text('Silakan tambahkan foto kerusakan terlebih dahulu.'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -197,28 +180,19 @@ class _LaporKerusakanScreenState
     });
 
     try {
-      await Future.delayed(const Duration(seconds: 1));
+      final String lokasiLaporan = _lokasi == 'Lokasi Lainnya'
+          ? _lokasiLainnyaController.text.trim()
+          : _lokasi!;
 
-      if (!mounted) return;
-
-      final String lokasiLaporan =
-          _lokasi == 'Lokasi Lainnya'
-              ? _lokasiLainnyaController.text.trim()
-              : _lokasi!;
-
-      // Membuat laporan sekaligus menyimpan email pemiliknya.
-      final laporanBaru = Laporan(
-        id: 'L${DateTime.now().microsecondsSinceEpoch}',
+      // Pemilik laporan ditentukan server dari token login, bukan dari aplikasi.
+      await DataLaporan.kirim(
         kategori: _kategori!,
         lokasi: lokasiLaporan,
         deskripsi: _deskripsiController.text.trim(),
-        tanggal: DateTime.now(),
-        status: 'Menunggu',
         foto: _fotoBytes,
-        pemilikEmail: widget.akun.email,
       );
 
-      LaporanDummy.tambah(laporanBaru);
+      if (!mounted) return;
 
       setState(() {
         _sedangMengirim = false;
@@ -232,12 +206,7 @@ class _LaporKerusakanScreenState
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            contentPadding: const EdgeInsets.fromLTRB(
-              24,
-              26,
-              24,
-              20,
-            ),
+            contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 20),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -286,9 +255,7 @@ class _LaporKerusakanScreenState
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.navy,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 13,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -322,7 +289,7 @@ class _LaporKerusakanScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menambahkan laporan: $e'),
+          content: Text('Gagal mengirim laporan: $e'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -337,55 +304,34 @@ class _LaporKerusakanScreenState
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(
-        icon,
-        color: AppColors.navy,
-      ),
+      prefixIcon: Icon(icon, color: AppColors.navy),
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: AppColors.lightGray,
-        ),
+        borderSide: const BorderSide(color: AppColors.lightGray),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: AppColors.lightGray,
-        ),
+        borderSide: const BorderSide(color: AppColors.lightGray),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: AppColors.blue,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.blue, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: Colors.redAccent,
-        ),
+        borderSide: const BorderSide(color: Colors.redAccent),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: Colors.redAccent,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
       ),
     );
   }
 
-  Widget _judulBagian(
-    String judul,
-    String keterangan,
-  ) {
+  Widget _judulBagian(String judul, String keterangan) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -421,22 +367,14 @@ class _LaporKerusakanScreenState
         centerTitle: false,
         title: const Text(
           'Buat Laporan',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              20,
-              8,
-              20,
-              30,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -446,10 +384,7 @@ class _LaporKerusakanScreenState
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [
-                        AppColors.navy,
-                        AppColors.blue,
-                      ],
+                      colors: [AppColors.navy, AppColors.blue],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -603,7 +538,8 @@ class _LaporKerusakanScreenState
                   textCapitalization: TextCapitalization.sentences,
                   decoration: _dekorasiInput(
                     label: 'Deskripsi',
-                    hint: 'Contoh: Kaki kursi patah dan tidak '
+                    hint:
+                        'Contoh: Kaki kursi patah dan tidak '
                         'dapat digunakan.',
                     icon: Icons.description_outlined,
                   ),
@@ -642,10 +578,7 @@ class _LaporKerusakanScreenState
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: AppColors.blue,
-                          width: 1.2,
-                        ),
+                        border: Border.all(color: AppColors.blue, width: 1.2),
                       ),
                       child: const Column(
                         children: [
@@ -682,9 +615,7 @@ class _LaporKerusakanScreenState
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: AppColors.lightGray,
-                      ),
+                      border: Border.all(color: AppColors.lightGray),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,9 +633,7 @@ class _LaporKerusakanScreenState
                               return const SizedBox(
                                 height: 220,
                                 child: Center(
-                                  child: Text(
-                                    'Foto gagal ditampilkan',
-                                  ),
+                                  child: Text('Foto gagal ditampilkan'),
                                 ),
                               );
                             },
@@ -770,8 +699,7 @@ class _LaporKerusakanScreenState
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton.icon(
-                    onPressed:
-                        _sedangMengirim ? null : _kirimLaporan,
+                    onPressed: _sedangMengirim ? null : _kirimLaporan,
                     icon: _sedangMengirim
                         ? const SizedBox(
                             width: 20,
@@ -783,9 +711,7 @@ class _LaporKerusakanScreenState
                           )
                         : const Icon(Icons.send_rounded),
                     label: Text(
-                      _sedangMengirim
-                          ? 'Memproses...'
-                          : 'Kirim Laporan',
+                      _sedangMengirim ? 'Memproses...' : 'Kirim Laporan',
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -808,10 +734,7 @@ class _LaporKerusakanScreenState
                   child: Text(
                     'Pastikan informasi yang kamu masukkan sudah benar.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.gray,
-                    ),
+                    style: TextStyle(fontSize: 11, color: AppColors.gray),
                   ),
                 ),
               ],

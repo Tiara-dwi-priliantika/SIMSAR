@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
+
 import '../../utils/app_colors.dart';
-import '../../data/akun_dummy.dart';
+import '../../data/akun.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -29,14 +29,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         content: Text(pesan),
         backgroundColor: berhasil ? Colors.green.shade700 : AppColors.navy,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
-  void daftar() {
+  Future<void> daftar() async {
     if (!formKey.currentState!.validate()) return;
 
     setState(() {
@@ -57,13 +55,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final String? pesan = PengelolaAkun.daftar(
+    final String? pesan = await PengelolaAkun.daftar(
       nama: nama,
       email: email,
       nisNip: nisNip,
       password: password,
     );
 
+    if (!mounted) return;
     setState(() {
       sedangMendaftar = false;
     });
@@ -73,10 +72,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    tampilkanPesan(
-      'Registrasi berhasil! Silakan login.',
-      berhasil: true,
-    );
+    tampilkanPesan('Registrasi berhasil! Silakan login.', berhasil: true);
 
     Future.delayed(const Duration(milliseconds: 700), () {
       if (mounted) {
@@ -98,10 +94,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       suffixIcon: suffix,
       filled: true,
       fillColor: const Color(0xFFF7F9FC),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 18,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: BorderSide.none,
@@ -112,10 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(
-          color: AppColors.blue,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.blue, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
@@ -126,10 +116,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
       ),
       labelStyle: const TextStyle(color: AppColors.gray),
-      hintStyle: const TextStyle(
-        color: Color(0xFF9AA5B5),
-        fontSize: 13,
-      ),
+      hintStyle: const TextStyle(color: Color(0xFF9AA5B5), fontSize: 13),
     );
   }
 
@@ -166,11 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFEAF3FF),
-              Color(0xFFF7F9FC),
-              Colors.white,
-            ],
+            colors: [Color(0xFFEAF3FF), Color(0xFFF7F9FC), Colors.white],
           ),
         ),
         child: SafeArea(
@@ -242,10 +225,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const Text(
                       'Daftar untuk mulai menggunakan SIMSAR',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.gray,
-                        fontSize: 14,
-                      ),
+                      style: TextStyle(color: AppColors.gray, fontSize: 14),
                     ),
 
                     const SizedBox(height: 28),
@@ -256,9 +236,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(26),
-                        border: Border.all(
-                          color: const Color(0xFFEAF0F7),
-                        ),
+                        border: Border.all(color: const Color(0xFFEAF0F7)),
                         boxShadow: [
                           BoxShadow(
                             color: AppColors.navy.withValues(alpha: 0.06),
@@ -328,9 +306,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 if (email.isEmpty) {
                                   return 'Email wajib diisi.';
                                 }
-                                if (!RegExp(
-                                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                ).hasMatch(email)) {
+                                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                    .hasMatch(email)) {
                                   return 'Masukkan email yang valid.';
                                 }
                                 return null;
@@ -352,6 +329,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 if (value == null || value.trim().isEmpty) {
                                   return 'NIS/NIP wajib diisi.';
                                 }
+                                if (!RegExp(r'^[0-9]{5,30}$')
+                                    .hasMatch(value.trim())) {
+                                  return 'NIS/NIP berupa 5–30 digit angka.';
+                                }
                                 return null;
                               },
                             ),
@@ -365,7 +346,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               textInputAction: TextInputAction.next,
                               decoration: dekorasiInput(
                                 label: 'Password',
-                                hint: 'Minimal 6 karakter',
+                                hint: 'Minimal 8 karakter',
                                 ikon: Icons.lock_outline_rounded,
                                 suffix: IconButton(
                                   tooltip: sembunyikanPassword
@@ -389,8 +370,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 if (value == null || value.isEmpty) {
                                   return 'Password wajib diisi.';
                                 }
-                                if (value.length < 6) {
-                                  return 'Password minimal 6 karakter.';
+                                if (value.length < 8) {
+                                  return 'Password minimal 8 karakter.';
                                 }
                                 return null;
                               },
@@ -445,10 +426,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
-                                    colors: [
-                                      AppColors.blue,
-                                      AppColors.navy,
-                                    ],
+                                    colors: [AppColors.blue, AppColors.navy],
                                   ),
                                   borderRadius: BorderRadius.circular(16),
                                   boxShadow: [
@@ -545,10 +523,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         SizedBox(width: 6),
                         Text(
                           'Lengkapi data dengan benar',
-                          style: TextStyle(
-                            color: AppColors.gray,
-                            fontSize: 11,
-                          ),
+                          style: TextStyle(color: AppColors.gray, fontSize: 11),
                         ),
                       ],
                     ),

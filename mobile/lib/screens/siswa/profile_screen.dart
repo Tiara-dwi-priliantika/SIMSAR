@@ -1,20 +1,16 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../data/akun_dummy.dart';
+import '../../data/akun.dart';
 import '../../utils/app_colors.dart';
 import '../auth/login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  final AkunDummy akun;
+  final Akun akun;
 
-  const ProfileScreen({
-    super.key,
-    required this.akun,
-  });
+  const ProfileScreen({super.key, required this.akun});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -32,6 +28,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     isiDataProfil();
+    // Foto profil tersimpan privat di server, diambil dengan token.
+    PengelolaAkun.fotoProfil(widget.akun).then((b) {
+      if (mounted && b != null) setState(() => fotoProfil = b);
+    });
   }
 
   void isiDataProfil() {
@@ -57,50 +57,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         fotoProfil = bytes;
       });
+
+      try {
+        await PengelolaAkun.unggahFoto(widget.akun, bytes);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Foto gagal disimpan: $e')));
+      }
     }
   }
 
-  void simpanProfil() {
+  Future<void> simpanProfil() async {
     final nama = namaController.text.trim();
     final email = emailController.text.trim();
     final nisNip = nisNipController.text.trim();
 
     if (nama.isEmpty || email.isEmpty || nisNip.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Semua data profil wajib diisi.'),
-        ),
+        const SnackBar(content: Text('Semua data profil wajib diisi.')),
       );
       return;
     }
 
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-        .hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Masukkan email yang valid.'),
-        ),
+        const SnackBar(content: Text('Masukkan email yang valid.')),
       );
       return;
     }
 
-    // Pastikan email tidak digunakan akun lain.
-    for (final akun in PengelolaAkun.daftarAkun) {
-      if (!identical(akun, widget.akun) &&
-          akun.email.toLowerCase() == email.toLowerCase()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Email sudah digunakan akun lain.'),
-          ),
-        );
-        return;
-      }
+    try {
+      await PengelolaAkun.perbarui(
+        widget.akun,
+        nama: nama,
+        email: email,
+        nisNip: nisNip,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      return;
     }
+    if (!mounted) return;
 
     setState(() {
-      widget.akun.nama = nama;
-      widget.akun.email = email;
-      widget.akun.nisNip = nisNip;
       sedangEdit = false;
     });
 
@@ -138,9 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
               child: const Text(
                 'Batal',
-                style: TextStyle(
-                  color: AppColors.gray,
-                ),
+                style: TextStyle(color: AppColors.gray),
               ),
             ),
             ElevatedButton(
@@ -151,15 +150,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () {
+              onPressed: () async {
                 // Tutup dialog dan hapus riwayat halaman sebelumnya.
                 Navigator.pop(dialogContext);
 
+                await PengelolaAkun.logout();
+                if (!mounted) return;
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const LoginScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const LoginScreen()),
                   (route) => false,
                 );
               },
@@ -186,16 +185,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: const Text(
           'Profil Saya',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.bold),
         ),
         backgroundColor: AppColors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(
-          color: AppColors.navy,
-        ),
+        iconTheme: const IconThemeData(color: AppColors.navy),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -255,10 +249,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 widget.akun.email,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.gray,
-                  fontSize: 14,
-                ),
+                style: const TextStyle(color: AppColors.gray, fontSize: 14),
               ),
 
               const SizedBox(height: 30),
@@ -270,9 +261,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.lightGray,
-                  ),
+                  border: Border.all(color: AppColors.lightGray),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,15 +320,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }
                   },
                   icon: Icon(
-                    sedangEdit
-                        ? Icons.save_outlined
-                        : Icons.edit_outlined,
+                    sedangEdit ? Icons.save_outlined : Icons.edit_outlined,
                   ),
                   label: Text(
                     sedangEdit ? 'Simpan Perubahan' : 'Edit Profil',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,
@@ -379,16 +364,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: const Icon(Icons.logout_rounded),
                   label: const Text(
                     'Keluar dari Akun',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
-                    side: const BorderSide(
-                      color: Colors.red,
-                      width: 1.3,
-                    ),
+                    side: const BorderSide(color: Colors.red, width: 1.3),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -401,10 +381,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Text(
                 'SIMSAR • Sistem Informasi Sarana',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.gray,
-                ),
+                style: TextStyle(fontSize: 12, color: AppColors.gray),
               ),
             ],
           ),
@@ -427,12 +404,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         labelText: label,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: sedangEdit
-            ? AppColors.background
-            : Colors.grey.shade50,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        fillColor: sedangEdit ? AppColors.background : Colors.grey.shade50,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

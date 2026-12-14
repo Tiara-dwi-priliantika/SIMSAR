@@ -1,8 +1,10 @@
-
-import 'dart:async';
 import 'package:flutter/material.dart';
+
 import '../utils/app_colors.dart';
+import '../data/akun.dart';
+import 'admin/admin_dashboard_screen.dart';
 import 'auth/login_screen.dart';
+import 'siswa/home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -26,37 +28,33 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 1200),
     );
 
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeIn,
-    );
+    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
 
     _scaleAnimation = Tween<double>(
       begin: 0.75,
       end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutBack,
-      ),
-    );
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
     _controller.forward();
 
-    Timer(const Duration(seconds: 3), () {
+    // Splash tampil minimal 3 detik sambil memeriksa sesi login yang tersimpan.
+    Future.wait([
+      PengelolaAkun.sesiTersimpan(),
+      Future<void>.delayed(const Duration(seconds: 3)),
+    ]).then((hasil) {
       if (!mounted) return;
+      final akun = hasil[0] as Akun?;
 
       Navigator.pushReplacement(
         context,
         PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              const LoginScreen(),
-          transitionsBuilder:
-              (context, animation, secondaryAnimation, child) {
-            return FadeTransition(
-              opacity: animation,
-              child: child,
-            );
+          pageBuilder: (context, animation, secondaryAnimation) => akun == null
+              ? const LoginScreen()
+              : akun.role == 'admin'
+              ? AdminDashboardScreen(akun: akun)
+              : HomeScreen(akun: akun),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
           },
           transitionDuration: const Duration(milliseconds: 500),
         ),
@@ -79,11 +77,7 @@ class _SplashScreenState extends State<SplashScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFEAF3FF),
-              Color(0xFFF6F9FF),
-              Colors.white,
-            ],
+            colors: [Color(0xFFEAF3FF), Color(0xFFF6F9FF), Colors.white],
           ),
         ),
         child: SafeArea(
@@ -178,10 +172,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                         const Text(
                           'Menyiapkan aplikasi...',
-                          style: TextStyle(
-                            color: AppColors.gray,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: AppColors.gray, fontSize: 12),
                         ),
                       ],
                     ),
@@ -216,10 +207,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Container(
       width: ukuran,
       height: ukuran,
-      decoration: BoxDecoration(
-        color: warna,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
     );
   }
 }

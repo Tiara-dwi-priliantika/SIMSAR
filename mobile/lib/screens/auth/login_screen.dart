@@ -1,8 +1,7 @@
-
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
-import '../../data/akun_dummy.dart';
+import '../../data/akun.dart';
 import '../siswa/home_screen.dart';
 import '../admin/admin_dashboard_screen.dart';
 import 'register_screen.dart';
@@ -15,17 +14,17 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController emailController =
-      TextEditingController();
+  final TextEditingController emailController = TextEditingController();
 
-  final TextEditingController passwordController =
-      TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   String? emailError;
   String? passwordError;
   bool sembunyikanPassword = true;
+  bool sedangMasuk = false;
 
-  void login() {
+  Future<void> login() async {
+    if (sedangMasuk) return;
     final String email = emailController.text.trim();
     final String password = passwordController.text;
 
@@ -35,9 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (email.isEmpty) {
         emailError = 'Email wajib diisi.';
-      } else if (!RegExp(
-        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-      ).hasMatch(email)) {
+      } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
         emailError = 'Masukkan alamat email yang valid.';
       }
 
@@ -50,43 +47,36 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Memeriksa akun yang terdaftar pada data dummy.
-    final AkunDummy? akun = PengelolaAkun.login(
-      email: email,
-      password: password,
-    );
-
-    if (akun == null) {
+    setState(() => sedangMasuk = true);
+    final Akun akun;
+    try {
+      akun = await PengelolaAkun.login(email: email, password: password);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => sedangMasuk = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Email atau password salah. Silakan periksa kembali.',
-          ),
+        SnackBar(
+          content: Text('$e'),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),
       );
       return;
     }
+    if (!mounted) return;
 
     // Mengarahkan pengguna berdasarkan role akun.
     if (akun.role == 'admin') {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => AdminDashboardScreen(
-            akun: akun,
-          ),
+          builder: (context) => AdminDashboardScreen(akun: akun),
         ),
       );
     } else {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(
-            akun: akun,
-          ),
-        ),
+        MaterialPageRoute(builder: (context) => HomeScreen(akun: akun)),
       );
     }
   }
@@ -107,11 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
         height: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              Color(0xFFEAF4FF),
-              Color(0xFFF7FAFF),
-              Color(0xFFDCEBFF),
-            ],
+            colors: [Color(0xFFEAF4FF), Color(0xFFF7FAFF), Color(0xFFDCEBFF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -119,14 +105,9 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 30,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 430,
-                ),
+                constraints: const BoxConstraints(maxWidth: 430),
                 child: Column(
                   children: [
                     // LOGO DAN IDENTITAS SIMSAR
@@ -139,9 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(30),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.navy.withValues(
-                              alpha: 0.10,
-                            ),
+                            color: AppColors.navy.withValues(alpha: 0.10),
                             blurRadius: 24,
                             offset: const Offset(0, 10),
                           ),
@@ -194,14 +173,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(25),
-                        border: Border.all(
-                          color: const Color(0xFFE4EDFA),
-                        ),
+                        border: Border.all(color: const Color(0xFFE4EDFA)),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.navy.withValues(
-                              alpha: 0.08,
-                            ),
+                            color: AppColors.navy.withValues(alpha: 0.08),
                             blurRadius: 30,
                             offset: const Offset(0, 12),
                           ),
@@ -259,8 +234,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               errorText: emailError,
                               filled: true,
                               fillColor: const Color(0xFFF7FAFF),
-                              contentPadding:
-                                  const EdgeInsets.symmetric(
+                              contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 16,
                               ),
@@ -285,9 +259,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               errorBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: Colors.red,
-                                ),
+                                borderSide: const BorderSide(color: Colors.red),
                               ),
                               focusedErrorBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -336,8 +308,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     : 'Sembunyikan password',
                                 onPressed: () {
                                   setState(() {
-                                    sembunyikanPassword =
-                                        !sembunyikanPassword;
+                                    sembunyikanPassword = !sembunyikanPassword;
                                   });
                                 },
                                 icon: Icon(
@@ -350,8 +321,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               errorText: passwordError,
                               filled: true,
                               fillColor: const Color(0xFFF7FAFF),
-                              contentPadding:
-                                  const EdgeInsets.symmetric(
+                              contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 16,
                               ),
@@ -376,9 +346,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               errorBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: Colors.red,
-                                ),
+                                borderSide: const BorderSide(color: Colors.red),
                               ),
                               focusedErrorBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -398,10 +366,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [
-                                    AppColors.navy,
-                                    AppColors.blue,
-                                  ],
+                                  colors: [AppColors.navy, AppColors.blue],
                                   begin: Alignment.centerLeft,
                                   end: Alignment.centerRight,
                                 ),
@@ -417,19 +382,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ],
                               ),
                               child: ElevatedButton(
-                                onPressed: login,
+                                onPressed: sedangMasuk ? null : login,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.transparent,
                                   foregroundColor: Colors.white,
                                   shadowColor: Colors.transparent,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                                 child: const Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.center,
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
                                       'Masuk Sekarang',
@@ -439,10 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     ),
                                     SizedBox(width: 9),
-                                    Icon(
-                                      Icons.arrow_forward_rounded,
-                                      size: 20,
-                                    ),
+                                    Icon(Icons.arrow_forward_rounded, size: 20),
                                   ],
                                 ),
                               ),
@@ -481,9 +441,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 child: const Text(
                                   'Daftar sekarang',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: TextStyle(fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],

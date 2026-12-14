@@ -97,7 +97,7 @@ Versi SDK yang ditentukan dalam `pubspec.yaml` proyek ini adalah `^3.13.3`. Past
 
 ## Cara menjalankan aplikasi
 
-1. Buka folder proyek `simsar` di Visual Studio Code.
+1. Buka folder `mobile` di Visual Studio Code.
 2. Buka terminal pada direktori proyek.
 3. Unduh dependensi:
 
@@ -117,9 +117,12 @@ Jika ada lebih dari satu perangkat yang terhubung, pilih perangkat tujuan sesuai
 
 ## Catatan tentang data dan autentikasi
 
-Pada kode yang diperiksa, akun dan laporan dikelola melalui kelas `PengelolaAkun` dan `LaporanDummy`. Data tersebut bersifat dummy/in-memory, sehingga perubahan tidak dirancang untuk tersimpan permanen ke database setelah aplikasi ditutup. Login pada versi ini juga belum menggunakan layanan autentikasi server. Jangan menggunakan akun atau kata sandi contoh untuk layanan nyata.
+Aplikasi mengambil data dari backend Laravel (`backend/`) lewat REST API dengan token JWT yang disimpan di `flutter_secure_storage` dan diperbarui otomatis. Alamat API diatur saat build:
 
-Untuk penggunaan nyata, aplikasi masih memerlukan backend/database, autentikasi yang aman, penyimpanan laporan dan foto secara persisten, serta pengujian keamanan dan fungsional.
+    flutter run --dart-define=API_URL=http://10.0.2.2:8000/api
+    flutter build apk --release --dart-define=API_URL=https://<nama-layanan>.onrender.com/api
+
+Tanpa `API_URL`, emulator Android memakai `http://10.0.2.2:8000/api` dan versi web memakai `http://127.0.0.1:8000/api`. Build release wajib memakai alamat `https`.
 
 ## Dokumentasi aplikasi
 https://drive.google.com/drive/folders/1Y9cOfqKpp0TwwbOPtIvZsgcAylB2VcaW 

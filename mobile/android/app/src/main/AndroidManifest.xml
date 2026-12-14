@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wajib di APK release agar aplikasi bisa memanggil API SIMSAR -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="simsar"
         android:name="${applicationName}"
