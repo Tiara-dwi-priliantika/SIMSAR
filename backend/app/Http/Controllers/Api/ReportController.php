@@ -119,19 +119,22 @@ class ReportController extends Controller
 
     public function stats(): JsonResponse
     {
-        $total = DamageReport::count();
+        // Satu query berkelompok, lalu dijumlah di PHP: database online (TiDB) butuh ~150 ms per query
+        $baris = DamageReport::select('status', 'kategori', 'lokasi', DB::raw('COUNT(*) as jumlah'))
+            ->groupBy('status', 'kategori', 'lokasi')->get();
+        $total = (int) $baris->sum('jumlah');
         $persen = fn (int $n) => $total ? round($n * 100 / $total, 1) : 0;
-        $hitung = fn (string $kolom, int $limit = 0) => DamageReport::select($kolom, DB::raw('COUNT(*) as jumlah'))
-            ->groupBy($kolom)->orderByDesc('jumlah')
-            ->when($limit, fn ($q) => $q->limit($limit))->get()
-            ->map(fn ($r) => ['nama' => $r->{$kolom}, 'jumlah' => (int) $r->jumlah, 'persen' => $persen((int) $r->jumlah)]);
-
-        $perStatus = DamageReport::select('status', DB::raw('COUNT(*) as jumlah'))->groupBy('status')->pluck('jumlah', 'status');
+        $hitung = fn (string $kolom, int $limit = 0) => $baris->groupBy($kolom)
+            ->map(fn ($g, $nama) => ['nama' => $nama, 'jumlah' => (int) $g->sum('jumlah')])
+            ->sortByDesc('jumlah')->values()
+            ->when($limit, fn ($c) => $c->take($limit))
+            ->map(fn ($r) => $r + ['persen' => $persen($r['jumlah'])])->values();
+        $perStatus = $baris->groupBy('status')->map(fn ($g) => (int) $g->sum('jumlah'));
 
         return response()->json([
             'total' => $total,
             'per_status' => collect(DamageReport::STATUS)->map(fn ($s) => [
-                'status' => $s, 'jumlah' => (int) ($perStatus[$s] ?? 0), 'persen' => $persen((int) ($perStatus[$s] ?? 0)),
+                'status' => $s, 'jumlah' => $perStatus[$s] ?? 0, 'persen' => $persen($perStatus[$s] ?? 0),
             ]),
             'per_kategori' => $hitung('kategori'),
             'per_lokasi' => $hitung('lokasi', 10),

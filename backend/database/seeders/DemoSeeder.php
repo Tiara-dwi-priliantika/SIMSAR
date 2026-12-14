@@ -23,16 +23,37 @@ class DemoSeeder extends Seeder
     {
         if (User::where('email', 'like', '%@demo.simsar.id')->exists()) {
             $this->command?->warn('Data demo sudah ada, tidak ditambahkan lagi.');
-
-            return;
+        } else {
+            $sandi = env('DEMO_PASSWORD') ?: Str::password(14, symbols: false);
+            // Satu transaksi: kalau gagal di tengah, tidak ada data demo setengah jadi
+            DB::transaction(fn () => $this->isi($sandi));
+            $this->command?->info('10 pengguna demo dan 20 laporan dibuat.');
+            $this->command?->line("Email: rani@demo.simsar.id ... agus@demo.simsar.id | Sandi semua akun demo: {$sandi}");
         }
 
-        $sandi = env('DEMO_PASSWORD') ?: Str::password(14, symbols: false);
-        // Satu transaksi: kalau gagal di tengah, tidak ada data demo setengah jadi
-        DB::transaction(fn () => $this->isi($sandi));
+        // Akun guru contoh untuk presentasi; sandi dari GURU_PASSWORD (tidak ditulis di repo)
+        if (User::where('email', 'guru@simsar.id')->exists()) {
+            $this->command?->warn('Akun guru contoh sudah ada.');
+        } else {
+            $sandi = env('GURU_PASSWORD') ?: Str::password(14, symbols: false);
+            DB::transaction(fn () => $this->isiGuru($sandi));
+            $this->command?->info("Akun guru contoh: guru@simsar.id | Sandi: {$sandi}");
+        }
+    }
 
-        $this->command?->info('10 pengguna demo dan 20 laporan dibuat.');
-        $this->command?->line("Email: rani@demo.simsar.id ... agus@demo.simsar.id | Sandi semua akun demo: {$sandi}");
+    private function isiGuru(string $sandi): void
+    {
+        $guru = User::create([
+            'nama' => 'Ibu Rina Marlina', 'email' => 'guru@simsar.id', 'nis_nip' => '198806152014022003', 'password' => $sandi,
+        ]);
+        $admin = User::where('role', 'admin')->orderBy('id')->first();
+        foreach ([
+            ['Proyektor', 'Ruang Kelas 11A', 'Proyektor mati mendadak setelah 10 menit dipakai saat jam pelajaran Biologi.', 18, 'Selesai', 'Kipas pendingin proyektor dibersihkan dan kabel daya diganti.'],
+            ['Meja dan Kursi', 'Ruang Guru', 'Kursi kerja di meja wali kelas XI patah di bagian sandaran.', 9, 'Diproses', 'Kursi pengganti sudah diajukan ke bendahara.'],
+            ['Lampu dan Listrik', 'Laboratorium Komputer', 'Lampu di atas meja guru berkedip terus, mengganggu saat praktik.', 2, 'Menunggu', null],
+        ] as [$kategori, $lokasi, $deskripsi, $hari, $status, $ket]) {
+            $this->laporan($guru, $kategori, $lokasi, $deskripsi, $hari, $status, $ket, $admin);
+        }
     }
 
     private function isi(string $sandi): void
@@ -80,38 +101,43 @@ class DemoSeeder extends Seeder
         ];
 
         foreach ($laporan as [$i, $kategori, $lokasi, $deskripsi, $hari, $status, $ket]) {
-            $pelapor = $users[$i];
-            $dibuat = Carbon::now()->subDays($hari)->setTime(7 + $hari % 7, ($hari * 13) % 60);
+            $this->laporan($users[$i], $kategori, $lokasi, $deskripsi, $hari, $status, $ket, $admin);
+        }
+    }
 
-            $r = new DamageReport(compact('kategori', 'lokasi', 'deskripsi'));
-            $r->user_id = $pelapor->id;
-            $r->status = $status;
-            $r->keterangan_penanganan = $ket;
-            $r->created_at = $dibuat;
-            $r->updated_at = $dibuat;
-            $r->save();
-            $r->logs()->create(['changed_by' => $pelapor->id, 'status_baru' => 'Menunggu'])
-                ->forceFill(['created_at' => $dibuat])->save();
+    /** Satu laporan lengkap dengan riwayat status bertahap dan notifikasi ke pelapor. */
+    private function laporan(User $pelapor, string $kategori, string $lokasi, string $deskripsi, int $hari, string $status, ?string $ket, ?User $admin): void
+    {
+        $dibuat = Carbon::now()->subDays($hari)->setTime(7 + $hari % 7, ($hari * 13) % 60);
 
-            // Riwayat status bertahap: Menunggu -> Diproses (1 hari) -> Selesai (3-4 hari)
-            $langkah = $status === 'Menunggu' ? [] : ($status === 'Diproses' ? ['Diproses'] : ['Diproses', 'Selesai']);
-            $lama = 'Menunggu';
-            foreach ($langkah as $n => $baru) {
-                $waktu = $dibuat->copy()->addDays($n === 0 ? 1 : 3 + $hari % 2)->setTime(10, 15);
-                $r->logs()->create([
-                    'changed_by' => $admin?->id, 'status_lama' => $lama, 'status_baru' => $baru,
-                    'keterangan' => $baru === $status ? $ket : 'Laporan diverifikasi, penanganan dijadwalkan.',
-                ])->forceFill(['created_at' => $waktu])->save();
-                Notification::create([
-                    'user_id' => $pelapor->id, 'damage_report_id' => $r->id, 'judul' => "Laporan {$baru}",
-                    'pesan' => "Laporan {$r->kode()} ({$kategori}) sekarang berstatus {$baru}.",
-                ])->forceFill(['created_at' => $waktu, 'updated_at' => $waktu, 'read_at' => $hari > 14 ? $waktu : null])->save();
-                $lama = $baru;
-                if ($baru === 'Selesai') {
-                    $r->forceFill(['tanggal_penyelesaian' => $waktu->toDateString(), 'updated_at' => $waktu])->save();
-                } else {
-                    $r->forceFill(['updated_at' => $waktu])->save();
-                }
+        $r = new DamageReport(compact('kategori', 'lokasi', 'deskripsi'));
+        $r->user_id = $pelapor->id;
+        $r->status = $status;
+        $r->keterangan_penanganan = $ket;
+        $r->created_at = $dibuat;
+        $r->updated_at = $dibuat;
+        $r->save();
+        $r->logs()->create(['changed_by' => $pelapor->id, 'status_baru' => 'Menunggu'])
+            ->forceFill(['created_at' => $dibuat])->save();
+
+        // Riwayat status bertahap: Menunggu -> Diproses (1 hari) -> Selesai (3-4 hari)
+        $langkah = $status === 'Menunggu' ? [] : ($status === 'Diproses' ? ['Diproses'] : ['Diproses', 'Selesai']);
+        $lama = 'Menunggu';
+        foreach ($langkah as $n => $baru) {
+            $waktu = $dibuat->copy()->addDays($n === 0 ? 1 : 3 + $hari % 2)->setTime(10, 15);
+            $r->logs()->create([
+                'changed_by' => $admin?->id, 'status_lama' => $lama, 'status_baru' => $baru,
+                'keterangan' => $baru === $status ? $ket : 'Laporan diverifikasi, penanganan dijadwalkan.',
+            ])->forceFill(['created_at' => $waktu])->save();
+            Notification::create([
+                'user_id' => $pelapor->id, 'damage_report_id' => $r->id, 'judul' => "Laporan {$baru}",
+                'pesan' => "Laporan {$r->kode()} ({$kategori}) sekarang berstatus {$baru}.",
+            ])->forceFill(['created_at' => $waktu, 'updated_at' => $waktu, 'read_at' => $hari > 14 ? $waktu : null])->save();
+            $lama = $baru;
+            if ($baru === 'Selesai') {
+                $r->forceFill(['tanggal_penyelesaian' => $waktu->toDateString(), 'updated_at' => $waktu])->save();
+            } else {
+                $r->forceFill(['updated_at' => $waktu])->save();
             }
         }
     }

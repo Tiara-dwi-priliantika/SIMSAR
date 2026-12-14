@@ -20,7 +20,9 @@ services:
       - key: SESSION_DRIVER
         value: file
       - key: CACHE_STORE
-        value: database
+        value: file
+      - key: DB_PERSISTENT
+        value: "true"
       - key: FILESYSTEM_DISK
         value: local
       - key: DB_CONNECTION

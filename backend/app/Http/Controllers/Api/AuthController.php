@@ -59,7 +59,11 @@ class AuthController extends Controller
             return response()->json(['message' => 'Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
-        if (! $user?->is_active) {
+        // Akun sudah dihapus (toUser mengembalikan false): sesi tidak berlaku lagi
+        if (! $user instanceof User) {
+            return response()->json(['message' => 'Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.'], 401);
+        }
+        if (! $user->is_active) {
             return response()->json(['message' => 'Akun ini dinonaktifkan. Hubungi admin sekolah.'], 403);
         }
 

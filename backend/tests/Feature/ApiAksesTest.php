@@ -73,6 +73,15 @@ class ApiAksesTest extends TestCase
         $this->postJson('/api/auth/refresh', [], ['Authorization' => 'Bearer x.y.z'])->assertUnauthorized();
     }
 
+    public function test_refresh_token_akun_terhapus_ditolak_401(): void
+    {
+        $u = User::factory()->create();
+        $header = $this->token($u);
+        $u->delete();
+
+        $this->postJson('/api/auth/refresh', [], $header)->assertUnauthorized();
+    }
+
     public function test_matrix_endpoint_khusus_admin(): void
     {
         $pengguna = User::factory()->create();

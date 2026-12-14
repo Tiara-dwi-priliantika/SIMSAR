@@ -9,6 +9,9 @@ let akun = wajibMasuk();
 const $ = (s, el = document) => el.querySelector(s);
 const halaman = $('#halaman');
 const admin = () => akun?.role === 'admin';
+// Guru memakai NIP (18 digit) atau NUPTK (16 digit); siswa memakai NIS/NISN (10 digit)
+const jenisPelapor = (nis) => (String(nis || '').length >= 16 ? 'Guru' : 'Siswa');
+const labelAkun = () => (admin() ? 'Pengelola sarana dan prasarana' : `Pelapor · ${jenisPelapor(akun.nis_nip)}`);
 
 /* ---------- Kerangka: menu, akun, notifikasi ---------- */
 const MENU = {
@@ -29,7 +32,7 @@ const MENU = {
 };
 
 function kerangka() {
-  $('#peran').textContent = admin() ? 'Pengelola sarana dan prasarana' : 'Pelapor';
+  $('#peran').textContent = labelAkun();
   render($('#menu'), html`${MENU[admin() ? 'admin' : 'pengguna'].map(([id, label, ic]) => html`
     <a class="nav-link" href="#/${id}" data-menu="${id}">${ikon(ic)}<span>${label}</span>${id === 'laporan' && admin() ? raw('<span class="nav-badge" id="badge-menunggu" hidden></span>') : ''}</a>`)}`);
   $('#nama-akun').textContent = akun.nama;
@@ -94,6 +97,39 @@ function gagal(el, err, ulang) {
   $('[data-ulang]', el).onclick = ulang;
 }
 
+/* ---------- Data dengan cache: halaman yang pernah dibuka tampil seketika, lalu diperbarui di belakang ---------- */
+const cache = new Map();
+const bersihkanCache = () => cache.clear();
+
+function muat(el, paths, tampil, ulang) {
+  const lama = paths.map((p) => cache.get(p));
+  const adaLama = lama.every(Boolean);
+  if (adaLama) tampil(...lama);
+  else render(el, memuat());
+  return Promise.all(paths.map((p) => api.get(p)))
+    .then((baru) => {
+      paths.forEach((p, i) => cache.set(p, baru[i]));
+      // el terlepas = pengguna sudah pindah halaman; data lama tidak boleh menimpa halaman baru
+      if (el.isConnected && (!adaLama || JSON.stringify(baru) !== JSON.stringify(lama))) tampil(...baru);
+    })
+    .catch((err) => {
+      if (!el.isConnected) return;
+      if (adaLama) toast(`Data belum diperbarui: ${err.message}`, 'error');
+      else gagal(el, err, ulang);
+    });
+}
+
+// Isi cache halaman utama di belakang setelah halaman pertama tampil
+async function prefetch() {
+  const paths = admin()
+    ? ['/stats', '/reports?status=Menunggu&per_page=100', '/reports?per_page=15&page=1', '/notifications']
+    : ['/reports?per_page=100', '/notifications', '/reports?per_page=15&page=1'];
+  for (const p of paths) {
+    if (cache.has(p)) continue;
+    try { cache.set(p, await api.get(p)); } catch { return; }
+  }
+}
+
 /* ---------- Foto terlindungi token ---------- */
 function muatFoto(root = document) {
   root.querySelectorAll('img[data-foto]').forEach(async (img) => {
@@ -109,7 +145,7 @@ function muatFoto(root = document) {
 const barisLaporan = (r) => html`<tr data-buka="${r.id}">
   <td><button type="button" class="num whitespace-nowrap font-semibold text-navy hover:underline" data-buka="${r.id}">${r.kode}</button></td>
   <td><span class="block font-medium">${r.kategori}</span><span class="text-xs text-muted">${r.lokasi}</span></td>
-  ${admin() ? html`<td class="hidden md:table-cell"><span class="block">${r.pelapor?.nama}</span><span class="num text-xs text-muted">${r.pelapor?.nis_nip}</span></td>` : ''}
+  ${admin() ? html`<td class="hidden md:table-cell"><span class="block">${r.pelapor?.nama}</span><span class="text-xs text-muted">${jenisPelapor(r.pelapor?.nis_nip)} · <span class="num">${r.pelapor?.nis_nip}</span></span></td>` : ''}
   <td class="num hidden whitespace-nowrap text-muted sm:table-cell">${tanggal(r.created_at)}</td>
   <td class="w-40"><div class="grid gap-1.5">${chipStatus(r.status)}${jalurStatus(r.status)}</div></td></tr>`;
 
@@ -127,18 +163,15 @@ function pasangBukaDetail(root) {
 }
 
 /* ---------- Halaman: Beranda ---------- */
-async function beranda(el) {
-  render(el, memuat());
-  try {
-    if (admin()) {
-      const [stat, antre] = await Promise.all([api.get('/stats'), api.get('/reports?status=Menunggu&per_page=100')]);
+function beranda(el) {
+  if (admin()) {
+    return muat(el, ['/stats', '/reports?status=Menunggu&per_page=100'], (stat, antre) => {
       const jumlah = Object.fromEntries(stat.per_status.map((s) => [s.status, s.jumlah]));
       const antrean = antre.data.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); // paling lama menunggu di atas
       render(el, html`
         <div class="mb-6"><h2 class="text-2xl font-bold">Halo, ${akun.nama}</h2>
           <p class="mt-1 text-muted">${jumlah.Menunggu ? `${jumlah.Menunggu} laporan menunggu verifikasi. Mulai dari yang paling lama.` : 'Semua laporan sudah diverifikasi.'}</p></div>
-        <div class="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-          <section class="panel" aria-labelledby="judul-antre">
+        <section class="panel" aria-labelledby="judul-antre">
             <div class="flex items-center justify-between border-b border-line px-5 py-4">
               <h3 id="judul-antre" class="font-bold">Perlu diverifikasi</h3>
               <a href="#/laporan?status=Menunggu" class="text-sm font-semibold text-blue hover:underline">Lihat semua</a>
@@ -151,8 +184,8 @@ async function beranda(el) {
                 <div class="hidden text-right text-xs sm:block"><p class="num font-semibold text-wait">${sejak(r.created_at)}</p><p class="num text-muted">${r.kode}</p></div>
                 <button type="button" class="btn-ghost btn-sm">Periksa</button></li>`)}</ul>`
             : kosong('circle-check', 'Antrean kosong', 'Tidak ada laporan baru yang menunggu. Laporan baru akan muncul di sini.')}
-          </section>
-          <div class="grid content-start gap-6">
+        </section>
+        <div class="mt-6 grid gap-6 lg:grid-cols-2">
             <section class="panel p-5" aria-labelledby="judul-status">
               <div class="flex items-baseline justify-between"><h3 id="judul-status" class="font-bold">Status semua laporan</h3><span class="num text-sm text-muted">${stat.total} total</span></div>
               <div class="mt-4" id="donat-status"></div>
@@ -161,12 +194,13 @@ async function beranda(el) {
               <h3 id="judul-kat" class="font-bold">Sarana paling sering rusak</h3>
               <div class="mt-4" id="batang-kat"></div>
             </section>
-          </div>
         </div>`);
-      donat($('#donat-status'), stat.per_status.map((s) => ({ label: s.status, value: s.jumlah, color: WARNA_STATUS[s.status] })), { judul: 'Status laporan' });
-      batang($('#batang-kat'), stat.per_kategori.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })));
-    } else {
-      const [lap, notif] = await Promise.all([api.get('/reports?per_page=100'), api.get('/notifications')]);
+      donat($('#donat-status', el), stat.per_status.map((s) => ({ label: s.status, value: s.jumlah, color: WARNA_STATUS[s.status] })), { judul: 'Status laporan' });
+      batang($('#batang-kat', el), stat.per_kategori.slice(0, 5).map((k) => ({ label: k.nama, value: k.jumlah })));
+      pasangBukaDetail(el);
+    }, () => beranda(el));
+  }
+  return muat(el, ['/reports?per_page=100', '/notifications'], (lap, notif) => {
       const hitung = (s) => lap.data.filter((r) => r.status === s).length;
       render(el, html`
         <section class="flex flex-col gap-5 rounded-xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
@@ -193,15 +227,12 @@ async function beranda(el) {
             : kosong('bell', 'Belum ada kabar', 'Notifikasi muncul saat sarpras mengubah status laporanmu.')}
           </section>
         </div>`);
-    }
     pasangBukaDetail(el);
-  } catch (err) {
-    gagal(el, err, () => beranda(el));
-  }
+  }, () => beranda(el));
 }
 
 /* ---------- Halaman: Daftar laporan (cari, filter, halaman, ekspor) ---------- */
-async function laporan(el, query) {
+function laporan(el, query) {
   const f = { status: query.get('status') || '', q: query.get('q') || '', page: +query.get('page') || 1 };
   render(el, html`
     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -217,7 +248,7 @@ async function laporan(el, query) {
         ${admin() ? html`<button id="ekspor" type="button" class="btn-ghost">${ikon('download', 'icon-sm')}<span class="hidden sm:inline">Ekspor CSV</span></button>` : ''}
       </div>
     </div>
-    <section class="panel mt-5" id="hasil" aria-live="polite">${memuat(6)}</section>`);
+    <section class="panel mt-5" id="hasil" aria-live="polite"></section>`);
 
   const ubah = (baru) => {
     const p = new URLSearchParams({ ...f, ...baru });
@@ -229,11 +260,10 @@ async function laporan(el, query) {
   if ($('#ekspor', el)) $('#ekspor', el).onclick = () => ekspor(f);
 
   const hasil = $('#hasil', el);
-  try {
-    const p = new URLSearchParams({ per_page: 15, page: f.page });
-    if (f.status) p.set('status', f.status);
-    if (f.q) p.set('q', f.q);
-    const res = await api.get(`/reports?${p}`);
+  const p = new URLSearchParams({ per_page: 15, page: f.page });
+  if (f.status) p.set('status', f.status);
+  if (f.q) p.set('q', f.q);
+  return muat(hasil, [`/reports?${p}`], (res) => {
     if (!res.data.length) {
       const adaFilter = f.status || f.q;
       render(hasil, adaFilter
@@ -251,9 +281,7 @@ async function laporan(el, query) {
         </div></div>`);
     hasil.querySelectorAll('[data-hal]').forEach((b) => (b.onclick = () => ubah({ page: b.dataset.hal })));
     pasangBukaDetail(hasil);
-  } catch (err) {
-    gagal(hasil, err, () => laporan(el, query));
-  }
+  }, () => laporan(el, query));
 }
 
 async function ekspor(f) {
@@ -292,7 +320,8 @@ async function bukaDetail(id) {
             <img data-foto="/reports/${r.id}/foto" alt="Foto kerusakan ${r.kategori} di ${r.lokasi}" class="max-h-72 w-full object-cover"></button>` : html`<p class="rounded-lg bg-canvas p-5 text-center text-sm text-muted">Laporan ini dikirim tanpa foto.</p>`}
           <dl class="grid grid-cols-[8.5rem_1fr] gap-x-4 gap-y-2.5 text-sm">
             <dt class="text-muted">Lokasi</dt><dd class="font-medium">${r.lokasi}</dd>
-            <dt class="text-muted">Pelapor</dt><dd class="font-medium">${r.pelapor?.nama} <span class="num text-muted">${r.pelapor?.nis_nip ? `(${r.pelapor.nis_nip})` : ''}</span></dd>
+            <dt class="text-muted">Pelapor</dt><dd class="font-medium">${r.pelapor?.nama} <span class="font-normal text-muted">· ${jenisPelapor(r.pelapor?.nis_nip)}</span>
+              <span class="num block text-xs font-normal text-muted">${r.pelapor?.nis_nip ? `${String(r.pelapor.nis_nip).length >= 16 ? 'NIP' : 'NIS'} ${r.pelapor.nis_nip}` : ''}</span></dd>
             <dt class="text-muted">Dilaporkan</dt><dd class="num">${tanggalJam(r.created_at)}</dd>
             <dt class="text-muted">Selesai</dt><dd class="num">${r.tanggal_penyelesaian ? tanggal(r.tanggal_penyelesaian) : 'Belum selesai'}</dd>
           </dl>
@@ -338,6 +367,7 @@ async function bukaDetail(id) {
           const isi = { status: form.status.value, keterangan_penanganan: form.keterangan_penanganan.value.trim() || null };
           if (isi.status === 'Selesai') isi.tanggal_penyelesaian = form.tanggal_penyelesaian.value || null;
           await api.patch(`/reports/${r.id}/status`, isi);
+          bersihkanCache();
           toast(isi.status === r.status ? `Keterangan laporan ${r.kode} disimpan.` : `Status ${r.kode} diubah menjadi ${isi.status}. Pelapor sudah diberi tahu.`);
           dialogDetail.close();
           rute();
@@ -429,6 +459,7 @@ function lapor(el) {
     tombol.textContent = 'Mengirim...';
     try {
       const { data: r } = await api.post('/reports', data);
+      bersihkanCache();
       toast(`Laporan ${r.kode} terkirim.`);
       render(el, html`<section class="panel mx-auto max-w-lg p-8 text-center">
         <span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-done-bg text-done">${ikon('circle-check')}</span>
@@ -448,11 +479,9 @@ function lapor(el) {
 }
 
 /* ---------- Halaman: Statistik (admin) ---------- */
-async function statistik(el) {
+function statistik(el) {
   if (!admin()) return (location.hash = '#/beranda');
-  render(el, memuat(5));
-  try {
-    const s = await api.get('/stats');
+  return muat(el, ['/stats'], (s) => {
     const j = Object.fromEntries(s.per_status.map((x) => [x.status, x]));
     render(el, html`
       <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-2xl font-bold">Statistik laporan</h2>
@@ -475,16 +504,12 @@ async function statistik(el) {
     donat($('#g-kat', el), s.per_kategori.map((x, i) => ({ label: x.nama, value: x.jumlah, color: WARNA_KATEGORI[i % WARNA_KATEGORI.length] })), { judul: 'Laporan per kategori' });
     batang($('#g-lok', el), s.per_lokasi.map((x) => ({ label: x.nama, value: x.jumlah })), { warna: '#123B5D' });
     $('#ekspor-stat', el).onclick = () => ekspor({});
-  } catch (err) {
-    gagal(el, err, () => statistik(el));
-  }
+  }, () => statistik(el));
 }
 
 /* ---------- Halaman: Notifikasi ---------- */
-async function notifikasi(el) {
-  render(el, memuat(5));
-  try {
-    const n = await api.get('/notifications');
+function notifikasi(el) {
+  return muat(el, ['/notifications'], (n) => {
     render(el, html`
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-muted"><span class="num font-semibold text-ink">${n.belum_dibaca}</span> notifikasi belum dibaca</p>
@@ -502,19 +527,18 @@ async function notifikasi(el) {
       try {
         await api.post('/notifications/read-all');
         toast('Semua notifikasi ditandai sudah dibaca.');
+        bersihkanCache();
         notifikasi(el);
         segarkanLencana();
       } catch (err) { toast(err.message, 'error'); }
     };
     el.querySelectorAll('[data-notif]').forEach((b) => (b.onclick = async () => {
-      api.post(`/notifications/${b.dataset.notif}/read`).then(segarkanLencana).catch(() => {});
+      api.post(`/notifications/${b.dataset.notif}/read`).then(() => { cache.delete('/notifications'); segarkanLencana(); }).catch(() => {});
       b.classList.remove('bg-sky/60');
       b.firstElementChild.classList.replace('bg-blue', 'bg-transparent');
       if (b.dataset.laporan) bukaDetail(+b.dataset.laporan);
     }));
-  } catch (err) {
-    gagal(el, err, () => notifikasi(el));
-  }
+  }, () => notifikasi(el));
 }
 
 /* ---------- Halaman: Profil ---------- */
@@ -523,7 +547,7 @@ function profil(el) {
     <div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
       <section class="panel grid content-start justify-items-center gap-3 p-6 text-center">
         <span id="avatar-besar" class="grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-bold text-navy"></span>
-        <div><p class="font-bold">${akun.nama}</p><p class="text-sm text-muted">${admin() ? 'Pengelola sarana dan prasarana' : 'Pelapor'}</p></div>
+        <div><p class="font-bold">${akun.nama}</p><p class="text-sm text-muted">${labelAkun()}</p></div>
         <label class="btn-ghost btn-sm cursor-pointer" for="p-foto">${ikon('image-up', 'icon-sm')}Ganti foto profil</label>
         <input id="p-foto" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
       </section>
@@ -613,13 +637,16 @@ function rute() {
   document.title = `${teks} — SIMSAR`;
   document.querySelectorAll('[data-menu]').forEach((a) => (a.dataset.menu === nama ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   laci(false);
-  fn(halaman, new URLSearchParams(qs));
+  // Wadah baru setiap pindah halaman: respons lambat dari halaman sebelumnya jatuh ke wadah yang sudah terlepas
+  const wadah = document.createElement('div');
+  halaman.replaceChildren(wadah);
+  return fn(wadah, new URLSearchParams(qs));
 }
 
 if (akun) {
   kerangka();
   addEventListener('hashchange', () => { rute(); halaman.focus({ preventScroll: true }); });
-  rute();
+  Promise.resolve(rute()).finally(() => setTimeout(prefetch, 300));
   tampilkanFlash();
   segarkanLencana();
   // Data akun terbaru dari server (mis. peran diubah admin)
