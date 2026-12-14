@@ -86,6 +86,18 @@ class Laporan {
 }
 
 class DataLaporan {
+  // Sama dengan DamageReport::KATEGORI di backend
+  static const List<String> kategori = [
+    'Meja dan Kursi',
+    'Komputer dan Laptop',
+    'Peralatan Laboratorium',
+    'Lampu dan Listrik',
+    'Pintu dan Jendela',
+    'Toilet dan Sanitasi',
+    'Proyektor',
+    'Lainnya',
+  ];
+
   /// Laporan milik pengguna (pengguna biasa) atau semua laporan (admin), dari server.
   static final ValueNotifier<List<Laporan>> laporan =
       ValueNotifier<List<Laporan>>([]);
@@ -110,6 +122,38 @@ class DataLaporan {
       'deskripsi': deskripsi,
     }, foto);
     laporan.value = [Laporan.fromJson(res['data']), ...laporan.value];
+  }
+
+  /// Detail lengkap (riwayat status + tanggapan) langsung dari server.
+  static Future<Map<String, dynamic>> detail(int id) async =>
+      (await Api.get('/reports/$id'))['data'] as Map<String, dynamic>;
+
+  /// Tanggapan dua arah admin <-> pelapor; server memberi notifikasi ke pihak lain.
+  static Future<Map<String, dynamic>> tanggapi(int id, String isi) async =>
+      (await Api.post('/reports/$id/tanggapan', {'isi': isi}))['data']
+          as Map<String, dynamic>;
+
+  /// Pelapor mengubah laporannya selama masih Menunggu.
+  static Future<Map<String, dynamic>> ubah(
+    int id, {
+    required String kategori,
+    required String lokasi,
+    required String deskripsi,
+  }) async {
+    final res = await Api.unggah('/reports/$id', {
+      'kategori': kategori,
+      'lokasi': lokasi,
+      'deskripsi': deskripsi,
+    }, null);
+    final baru = Laporan.fromJson(res['data']);
+    laporan.value = [for (final l in laporan.value) l.id == id ? baru : l];
+    return res['data'] as Map<String, dynamic>;
+  }
+
+  /// Pelapor membatalkan laporan yang belum diproses (laporan dihapus).
+  static Future<void> batalkan(int id) async {
+    await Api.delete('/reports/$id');
+    laporan.value = laporan.value.where((l) => l.id != id).toList();
   }
 
   /// Khusus admin. Notifikasi ke pelapor dibuat oleh server.

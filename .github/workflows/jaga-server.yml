@@ -1,0 +1,20 @@
+# Render gratis tidur setelah 15 menit tanpa kunjungan (bangun lagi 30-60 detik).
+# Ping tiap 10 menit supaya server dan koneksi database tetap hangat.
+# Catatan: GitHub mematikan jadwal ini bila repo tidak ada commit selama 60 hari; aktifkan lagi di tab Actions.
+name: Jaga server tetap aktif
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping API (juga membangunkan bila sedang tidur)
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 90 -o /dev/null \
+            -w "public/stats %{http_code} dalam %{time_total}s\n" \
+            https://simsar-api-q9zd.onrender.com/api/public/stats

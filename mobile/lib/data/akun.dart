@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../services/api.dart';
+import '../services/notif_hp.dart';
 import 'laporan.dart';
 import 'notifikasi.dart';
 
@@ -118,6 +119,7 @@ class PengelolaAkun {
     } catch (_) {
       // Tetap keluar di perangkat walau server tidak terjangkau
     }
+    await NotifHp.berhenti();
     await Api.simpanToken(null);
     DataLaporan.laporan.value = [];
     DataNotifikasi.notifikasi.value = [];
@@ -126,7 +128,8 @@ class PengelolaAkun {
   static Future<Akun> _mulaiSesi(Akun akun) async {
     // Data awal dimuat di belakang; layar tetap terbuka walau gagal
     DataLaporan.muat().ignore();
-    if (akun.role != 'admin') DataNotifikasi.muat().ignore();
+    DataNotifikasi.muat().ignore();
+    NotifHp.mulai().ignore();
     return akun;
   }
 }

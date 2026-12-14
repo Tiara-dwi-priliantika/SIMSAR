@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/laporan.dart';
 import '../../widgets/foto_api.dart';
+import '../../widgets/panel_laporan.dart';
 import '../../utils/app_colors.dart';
 
 class AdminLaporanScreen extends StatelessWidget {
@@ -179,6 +180,17 @@ class AdminLaporanScreen extends StatelessWidget {
                             }
                           },
                         ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => _bukaTanggapan(context, laporan),
+                            icon: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Tanggapan'),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -187,6 +199,47 @@ class AdminLaporanScreen extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _bukaTanggapan(BuildContext context, Laporan laporan) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            22,
+            20,
+            22,
+            24 + MediaQuery.of(c).viewInsets.bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${laporan.kode} · ${laporan.namaPelapor ?? ''}',
+                style: const TextStyle(fontSize: 13, color: AppColors.gray),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                laporan.judul,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.navy,
+                ),
+              ),
+              const SizedBox(height: 16),
+              PanelLaporan(laporanId: laporan.id),
+            ],
+          ),
+        ),
       ),
     );
   }

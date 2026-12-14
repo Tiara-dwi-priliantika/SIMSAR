@@ -29,16 +29,7 @@ class _LaporKerusakanScreenState extends State<LaporKerusakanScreen> {
 
   bool _sedangMengirim = false;
 
-  final List<String> _daftarKategori = [
-    'Meja dan Kursi',
-    'Komputer dan Laptop',
-    'Peralatan Laboratorium',
-    'Lampu dan Listrik',
-    'Pintu dan Jendela',
-    'Toilet dan Sanitasi',
-    'Proyektor',
-    'Lainnya',
-  ];
+  final List<String> _daftarKategori = DataLaporan.kategori;
 
   final List<String> _daftarLokasi = [
     'Ruang Kelas 10A',

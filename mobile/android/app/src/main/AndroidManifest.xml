@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Wajib di APK release agar aplikasi bisa memanggil API SIMSAR -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+: izin menampilkan notifikasi laporan -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="SIMSAR"
         android:name="${applicationName}"

@@ -23,8 +23,8 @@ class Api {
     defaultValue: kReleaseMode
         ? 'https://simsar-api-q9zd.onrender.com/api'
         : kIsWeb
-            ? 'http://127.0.0.1:8000/api'
-            : 'http://10.0.2.2:8000/api',
+        ? 'http://127.0.0.1:8000/api'
+        : 'http://10.0.2.2:8000/api',
   );
 
   static const _storage = FlutterSecureStorage();
@@ -52,6 +52,7 @@ class Api {
       _json('PUT', path, body);
   static Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _json('PATCH', path, body);
+  static Future<dynamic> delete(String path) => _json('DELETE', path);
 
   /// Kirim form multipart dengan satu berkas gambar (foto laporan / foto profil).
   static Future<dynamic> unggah(
@@ -122,7 +123,12 @@ class Api {
       );
     }
     if (res.statusCode == 401 && _token != null) {
-      if (await _refresh()) return buat();
+      // Tugas latar (cek notifikasi) berjalan di isolat lain dan mungkin sudah
+      // memperbarui token: pakai token terbaru di storage sebelum refresh sendiri.
+      final dipakai = _token;
+      _token = await _storage.read(key: _kunciToken);
+      if (_token != null && _token != dipakai) return buat();
+      if (_token != null && await _refresh()) return buat();
       await simpanToken(null);
       onSesiHabis?.call();
     }
@@ -162,6 +168,13 @@ class Api {
       } else if (data['message'] is String) {
         pesan = data['message'];
       }
+    }
+    // Akun dinonaktifkan admin saat sedang dipakai: kembali ke halaman login
+    if (res.statusCode == 403 &&
+        pesan.contains('dinonaktifkan') &&
+        _token != null) {
+      simpanToken(null);
+      onSesiHabis?.call();
     }
     if (res.statusCode == 429) {
       pesan = 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';

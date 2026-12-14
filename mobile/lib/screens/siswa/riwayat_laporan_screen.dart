@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/laporan.dart';
 import '../../widgets/foto_api.dart';
+import '../../widgets/panel_laporan.dart';
 import '../../utils/app_colors.dart';
 
 class RiwayatLaporanScreen extends StatefulWidget {
@@ -95,7 +96,13 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
       builder: (context) {
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+            // Ruang untuk keyboard saat menulis tanggapan
+            padding: EdgeInsets.fromLTRB(
+              22,
+              12,
+              22,
+              28 + MediaQuery.of(context).viewInsets.bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,6 +218,8 @@ class _RiwayatLaporanScreenState extends State<RiwayatLaporanScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 22),
+                PanelLaporan(laporanId: laporan.id, pelapor: true),
               ],
             ),
           ),

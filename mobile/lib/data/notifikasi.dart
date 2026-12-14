@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
+import '../services/notif_hp.dart';
 
 class Notifikasi {
   final int id;
@@ -53,6 +54,7 @@ class DataNotifikasi {
     notifikasi.value = (res['data'] as List)
         .map((j) => Notifikasi.fromJson(j))
         .toList();
+    NotifHp.cekBaru(data: res['data'] as List).ignore();
   }
 
   static int jumlahBelumDibaca() =>
