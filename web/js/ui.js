@@ -185,7 +185,7 @@ export function pita(wadah, data, { tautan = true } = {}) {
 }
 
 export const WARNA_STATUS = { Menunggu: '#F2994A', Diproses: '#2F80C0', Selesai: '#27AE60' };
-export const WARNA_KATEGORI = ['#123B5D', '#2F80C0', '#7DB9E8', '#27AE60', '#F2994A', '#F2C94C', '#9AAFC4', '#C2410C'];
+export const WARNA_KATEGORI = ['#1E2C6E', '#2F80C0', '#7DB9E8', '#27AE60', '#F2994A', '#F2C94C', '#9AAFC4', '#C2410C'];
 
 /** Toast yang ditampilkan setelah pindah halaman (mis. "Berhasil masuk"). */
 export const flash = (pesan, tipe = 'ok') => sessionStorage.setItem('simsar_flash', JSON.stringify([pesan, tipe]));

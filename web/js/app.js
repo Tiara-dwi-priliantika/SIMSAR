@@ -233,7 +233,7 @@ function beranda(el) {
   return muat(el, ['/reports?per_page=100', '/notifications'], (lap, notif) => {
       const hitung = (s) => lap.data.filter((r) => r.status === s).length;
       render(el, html`
-        <section class="flex flex-col gap-5 rounded-xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <section class="flex flex-col gap-5 rounded-xl grad p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div><h2 class="text-2xl font-bold">Halo, ${akun.nama}</h2>
             <p class="mt-1 text-white/75">Lihat fasilitas yang rusak? Kirim laporan dengan foto, kami kabari saat statusnya berubah.</p></div>
           <a href="#/lapor" class="btn shrink-0 bg-white text-navy hover:bg-sky">${ikon('camera', 'icon-sm')}Buat laporan</a>
@@ -673,7 +673,7 @@ function statistik(el) {
       </div>`);
     pita($('#g-status', el), s.per_status.map((x) => ({ label: x.status, value: x.jumlah })));
     donat($('#g-kat', el), s.per_kategori.map((x, i) => ({ label: x.nama, value: x.jumlah, color: WARNA_KATEGORI[i % WARNA_KATEGORI.length] })), { judul: 'Laporan per kategori' });
-    batang($('#g-lok', el), s.per_lokasi.map((x) => ({ label: x.nama, value: x.jumlah })), { warna: '#123B5D' });
+    batang($('#g-lok', el), s.per_lokasi.map((x) => ({ label: x.nama, value: x.jumlah })), { warna: '#1E2C6E' });
     $('#ekspor-stat', el).onclick = () => ekspor({});
   }, () => statistik(el));
 }
@@ -848,7 +848,7 @@ function profil(el) {
     ${kepala('Profil', admin() ? 'Data akun pengelola sarana dan prasarana.' : 'Nama dan nomor induk ini yang terlihat oleh sarpras saat kamu melapor.')}
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
       <section class="panel overflow-hidden lg:sticky lg:top-24">
-        <div class="relative h-24 overflow-hidden bg-navy"><img src="img/logo.png" alt="" class="pointer-events-none absolute -top-8 -right-6 w-40 opacity-[.12] select-none"></div>
+        <div class="relative h-24 overflow-hidden grad"><img src="img/logo.png" alt="" class="pointer-events-none absolute -top-8 -right-6 w-40 opacity-[.12] select-none"></div>
         <div class="-mt-12 grid justify-items-center gap-3 px-6 pb-5 text-center">
           <span id="avatar-besar" class="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-bold text-navy ring-4 ring-gold"></span>
           <div><p class="text-lg font-bold">${akun.nama}</p><p class="text-sm text-muted">${labelAkun()}</p></div>

@@ -10,9 +10,9 @@
   --color-muted: #5B6676;
   --color-line: #E2E8F0;
   --color-line-strong: #CBD5E1;
-  --color-navy: #123B5D;
-  --color-navy-hover: #0C2A44;
-  --color-navy-soft: #1B4A72;
+  --color-navy: #1E2C6E;
+  --color-navy-hover: #141E52;
+  --color-navy-soft: #2E2A7E;
   --color-blue: #2F80C0;
   --color-sky: #EAF4FB;
   --color-wait-bg: #FEF3E6;
@@ -173,7 +173,7 @@
 }
 
 /* Panel kiri halaman masuk: biru tua ke ungu, satu cahaya lembut di belakang lambang */
-.panel-masuk {
+.panel-masuk, .grad {
   background:
     radial-gradient(circle at 50% 36%, rgb(255 255 255 / 0.10), transparent 34%),
     linear-gradient(165deg, #1B2A6B 0%, #2E2A7E 48%, #4A2A86 100%);
