@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.simsar"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // flutter_local_notifications 23 dan core-ktx 1.19 mensyaratkan SDK 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
